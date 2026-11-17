@@ -339,9 +339,9 @@
 				}
 				await Promise.resolve(); // Cached HTML must be adopted before Task 16 resolves its real anchor.
 				if ( ! live() || controller.signal.aborted ) { return; }
-				const data = result.expandedControls, definition = Number( node.props[ node.type === 'component' ? 'componentId' : 'templateId' ] );
+				const data = result.expandedControls, canonicalNested = node.type === 'tabs-nested', definition = canonicalNested ? 0 : Number( node.props[ node.type === 'component' ? 'componentId' : 'templateId' ] );
 				if ( ! data || data.version !== 1 || data.owner !== node.id || data.type !== node.type || data.definition !== definition || data.tree?.id !== node.id || typeof result.html !== 'string' || JSON.stringify( data ).length > 1048576 ||
-					! Array.isArray( data.dependencies ) || data.dependencies.length > 1600 || ! data.dependencies.some( item => item.id === definition ) ) { throw new Error( 'Reusable preview provenance is unavailable.' ); }
+					! Array.isArray( data.dependencies ) || data.dependencies.length > 1600 || ! canonicalNested && ! data.dependencies.some( item => item.id === definition ) ) { throw new Error( 'Reusable preview provenance is unavailable.' ); }
 				const dependencies = new Map();
 				for ( const dependency of data.dependencies ) {
 					if ( ! Number.isSafeInteger( dependency.id ) || dependency.id < 1 || ! [ 'template', 'component' ].includes( dependency.kind ) || ! /^[a-f0-9]{64}$/.test( dependency.revision ) || dependencies.has( dependency.id ) ||
@@ -349,15 +349,33 @@
 					dependencies.set( dependency.id, dependency );
 				}
 				let budget = 2000;
-				const valid = item => {
-					if ( ! item || --budget < 0 || ! [ 'container', 'tabs', 'opaque' ].includes( item.kind ) || typeof item.id !== 'string' || typeof item.type !== 'string' ) { return false; }
+				const canonicalNodes = new WeakMap(), canonicalBoundaries = new WeakMap();
+				const valid = ( item, canonical = null ) => {
+					if ( ! item || --budget < 0 || ! [ 'container', 'tabs', 'tabs-nested', 'opaque' ].includes( item.kind ) || typeof item.id !== 'string' || typeof item.type !== 'string' ) { return false; }
 					if ( item.source && ( ! dependencies.has( item.source.definition ) || dependencies.get( item.source.definition ).revision !== item.source.revision || ! [ 'template', 'component' ].includes( item.source.kind ) || typeof item.source.node !== 'string' || typeof item.source.instance !== 'string' ) ) { return false; }
+					// Pair real renderer calls with canonical positions, never DOM IDs.
+					// A definition boundary retains Task27's authorized expansion contract.
+					if ( canonical ) {
+						if ( item.id !== canonical.id ) { return false; }
+						if ( item.source ) {
+							if ( ! [ 'template', 'component' ].includes( canonical.type ) || item.source.kind !== canonical.type || item.source.instance !== canonical.id || item.source.definition !== Number( canonical.props[ canonical.type === 'component' ? 'componentId' : 'templateId' ] ) ) { return false; }
+							canonicalBoundaries.set( item, canonical );
+						} else {
+							const kind = lieveContext.listingEditor?.enabled( canonical ) ? 'opaque' : [ 'tabs', 'tabs-nested' ].includes( canonical.type ) ? canonical.type : [ 'section', 'container', 'block', 'div', 'slot' ].includes( canonical.type ) ? 'container' : 'opaque';
+							if ( item.type !== canonical.type || item.kind !== kind || item.kind === 'tabs' && item.items !== ( canonical.props.items || '' ) ) { return false; }
+							canonicalNodes.set( item, canonical );
+						}
+					}
 					if ( item.kind === 'opaque' ) { return typeof item.html === 'string'; }
 					if ( ! item.shell || ! [ 'div', 'section' ].includes( item.shell.tag ) || ! Object.entries( item.shell ).every( ( [ name, value ] ) => name === 'tag' || presentationAttribute( name ) && typeof value === 'string' ) ) { return false; }
-					if ( item.kind === 'tabs' ) { return item.type === 'tabs' && item.source && typeof item.items === 'string' && typeof item.html === 'string' && typeof item.presentationId === 'string' && /^lieve-[0-9]+$/.test( item.presentationId ); }
-					return Array.isArray( item.children ) && item.children.every( valid );
+					if ( item.kind === 'tabs' ) { return item.type === 'tabs' && Boolean( item.source || canonicalNodes.has( item ) ) && typeof item.items === 'string' && typeof item.html === 'string' && typeof item.presentationId === 'string' && /^lieve-[0-9]+$/.test( item.presentationId ); }
+					if ( ! Array.isArray( item.children ) ) { return false; }
+					const expected = canonicalNodes.get( item );
+					if ( expected && item.children.length !== ( expected.children || [] ).length ) { return false; }
+					if ( item.kind === 'tabs-nested' && ( item.type !== 'tabs-nested' || ! Array.isArray( item.labels ) || item.labels.length !== item.children.length || ! item.labels.length || item.labels.some( ( label, index ) => typeof label !== 'string' || expected && label !== String( expected.children[index].props?.label ?? 'Tab ' + ( index + 1 ) ) ) ) ) { return false; }
+					return item.children.every( ( child, index ) => valid( child, expected?.children[index] || null ) );
 				};
-				if ( ! valid( data.tree ) ) { throw new Error( 'Reusable preview structure is ambiguous.' ); }
+				if ( ! valid( data.tree, canonicalNested ? node : null ) ) { throw new Error( 'Reusable preview structure is ambiguous.' ); }
 				if ( revisions.size + [ ...dependencies.keys() ].filter( id => ! revisions.has( id ) ).length > 1600 ) { throw new Error( 'Reusable preview revision budget exceeded. Reload the editor.' ); }
 				record.dependencies = [ ...dependencies.values() ].map( dependency => {
 					const previous = revisions.get( dependency.id ), changed = previous?.revision !== dependency.revision;
@@ -371,18 +389,27 @@
 				if ( ! parentOwner ) { throw new Error( 'Reusable preview owner is obsolete.' ); }
 				const fragment = doc.createDocumentFragment(), parsed = doc.createElement( 'template' ); parsed.innerHTML = result.html;
 				parsed.content.querySelectorAll( 'style[data-lieve-styles]' ).forEach( style => fragment.appendChild( style.cloneNode( true ) ) );
-				function build( item, parent, lineage = [] ) {
+				function build( item, parent, lineage = [], parentWidget = null, position = [], selectionOwner = node ) {
+					selectionOwner = canonicalBoundaries.get( item ) || selectionOwner;
 					let root;
-					if ( item.kind === 'container' ) {
+					if ( item.kind === 'container' || item.kind === 'tabs-nested' ) {
 						root = doc.createElement( item.shell.tag );
 						for ( const [ name, value ] of Object.entries( item.shell ) ) { if ( presentationAttribute( name ) ) { root.setAttribute( name, value ); } }
-						parent.appendChild( root ); const path = [ ...lineage, { element: root, parent } ]; item.children.forEach( child => build( child, root, path ) );
+						parent.appendChild( root ); const path = [ ...lineage, { element: root, parent } ];
+						if ( item.kind === 'tabs-nested' ) {
+							const widget = { item, root, path, parentWidget, position, selectionOwner, nested: true }; widgets.push( widget );
+							const list = doc.createElement( 'div' ); root.appendChild( list );
+							item.children.forEach( ( child, index ) => {
+								const button = doc.createElement( 'button' ), panel = doc.createElement( 'div' ); button.textContent = item.labels[index]; list.appendChild( button ); root.appendChild( panel );
+								build( child, panel, [ ...path, { element: panel, parent: root } ], widget, [ ...position, index ], selectionOwner );
+							} );
+						} else { item.children.forEach( ( child, index ) => build( child, root, path, parentWidget, [ ...position, index ], selectionOwner ) ); }
 					} else {
 						const body = doc.createElement( 'template' ); body.innerHTML = item.html; body.content.querySelectorAll( 'style[data-lieve-styles]' ).forEach( style => style.remove() );
 						const roots = Array.from( body.content.children ).filter( element => ! [ 'STYLE', 'SCRIPT', 'LINK' ].includes( element.tagName ) ); root = roots[0];
 						if ( item.kind === 'tabs' && ( roots.length !== 1 || root.tagName !== 'DIV' || Array.from( body.content.childNodes ).some( element => element.nodeType === 3 && element.textContent.trim() ) ) ) { throw new Error( 'Reusable Tabs projection is ambiguous.' ); }
 						parent.appendChild( body.content );
-						if ( item.kind === 'tabs' ) { widgets.push( { item, root, path: [ ...lineage, { element: root, parent } ] } ); }
+						if ( item.kind === 'tabs' ) { widgets.push( { item, root, path: [ ...lineage, { element: root, parent } ], parentWidget, position, selectionOwner, nested: Boolean( parentWidget?.nested ) } ); }
 					}
 					return root;
 				}
@@ -395,15 +422,27 @@
 				const styles = Array.from( visual.querySelectorAll( 'style[data-lieve-styles]' ), style => style.textContent ).join( '\n' );
 				if ( node.type === 'component' ) { let sheet = doc.querySelector( 'style[data-component-preview="' + window.CSS.escape( node.id ) + '"]' ); if ( ! sheet ) { sheet = doc.createElement( 'style' ); sheet.dataset.componentPreview = node.id; doc.head.insertBefore( sheet, doc.getElementById( 'lieve-canvas-styles' ) ); } sheet.textContent = styles; }
 				visual.querySelectorAll( 'style[data-lieve-styles]' ).forEach( style => style.remove() );
+				const relocatedPanels = new Map();
 				for ( const widget of widgets ) {
 					// The fragment's first parent becomes the actual canonical host on adoption.
-					const path = widget.path.map( edge => ( { ...edge, parent: edge.parent === fragment ? visual : edge.parent } ) );
+					// Task16 recreates panel shells. Keep exact renderer references after
+					// that adoption; old panels must not become ancestry credentials.
+					const path = widget.path.map( edge => ( { element: relocatedPanels.get( edge.element ) || edge.element, parent: edge.parent === fragment ? visual : relocatedPanels.get( edge.parent ) || edge.parent } ) );
 					const current = () => live() && dependenciesCurrent() && path.every( edge => edge.element.parentElement === edge.parent );
-					const source = Object.freeze( { ...widget.item.source } );
-					const owner = registry.owner( { id: node.id, selectId: node.id, type: node.type, kind: 'expanded-preview', context: { scope: 'expanded-preview', contents: 'unmapped', ...source } }, parentOwner, current );
+					const canonical = canonicalNodes.get( widget.item ), source = Object.freeze( { ...widget.item.source, position: widget.position.join( '.' ) } );
+					const owner = registry.owner( { id: canonical?.id || widget.selectionOwner.id, selectId: canonical?.id || widget.selectionOwner.id, type: canonical?.type || widget.selectionOwner.type, kind: canonical ? 'nested-preview' : 'expanded-preview', context: { scope: canonical ? 'document' : 'expanded-preview', contents: 'unmapped', ...source } }, widget.parentWidget?.owner || parentOwner, current );
+					widget.owner = owner;
 					registry.register( widget.root, owner, 'opaque' ); record.anchors.push( widget.root );
-					registerPreviewItems( { id: widget.item.id, type: 'tabs', props: { items: widget.item.items, label: widget.item.label || '', editorLabel: node.props.editorLabel || lieveContext.labels[ node.type ] || node.type }, children: [] }, widget.root,
-						{ root: widget.root, current, presentationId: widget.item.presentationId } );
+					if ( canonical ) { prepareEditorRoot( widget.root, canonical ); widget.root.removeAttribute( 'style' ); }
+					const oldPanels = widget.item.kind === 'tabs-nested' ? Array.from( widget.root.children ).slice( 1 ) : [];
+					// The existing dispatcher is mounted only after CSS/content proof.
+					// Its initial proxy sync precedes interactive reveal: presentation's
+					// revealed flag must not strand an otherwise current proxy disabled.
+					const available = widget.nested ? () => { const state = lieveContext.viewport?.readiness(); return Boolean( state?.stylesReady && ! state.destroyed && ! state.suspended && widget.root.getClientRects().length && doc.defaultView.getComputedStyle( widget.root ).visibility === 'visible' ); } : null;
+					const projected = registerPreviewItems( { id: widget.item.id, type: widget.item.type, props: { items: widget.item.items, label: widget.item.label || '', editorLabel: canonical?.props.editorLabel || node.props.editorLabel || lieveContext.labels[ node.type ] || node.type }, children: [] }, widget.root,
+						{ root: widget.root, current, labels: widget.item.labels, available, presentationId: widget.nested ? 'lieve-preview-' + generation + '-' + registry.resolve( widget.root ).identity.instance : widget.item.presentationId } );
+					if ( ! projected ) { throw new Error( 'Nested Tabs controls are unavailable.' ); }
+					oldPanels.forEach( ( panel, index ) => relocatedPanels.set( panel, projected.panels[index] ) );
 				}
 				const binding = Object.freeze( { id: node.id, node, model, root: visual, live, current: () => live() && dependenciesCurrent() } );
 				window.LieveListings?.mount( visual, true );
@@ -419,7 +458,7 @@
 	// Passive until a trusted host opts in. Only this renderer can register controls.
 	function canvasControls() {
 		if ( controlRegistry ) { return controlRegistry.api; }
-		let records = new Map(), tickets = new WeakMap(), destroyed = false, scheduled = false;
+		let records = new Map(), tickets = new WeakMap(), nestedPanels = new WeakMap(), destroyed = false, scheduled = false;
 		const subscribers = new Set(), allowed = new Set( [ 'empty-add', 'popup-backdrop', 'popup-close-settings', 'preview-details', 'preview-tab', 'preview-accordion', 'preview-slide-previous', 'preview-slide-next', 'preview-slide-index', 'preview-listing-slide-previous', 'preview-listing-slide-next', 'preview-listing-slide-index', 'preview-offcanvas-open', 'preview-offcanvas-close' ] );
 		const builds = [], navigations = [], offcanvasOperations = [], listingOperations = [];
 		function valid( record, checks = null ) {
@@ -453,9 +492,10 @@
 			const record = { element, kind, anchor, detail, guard, ticket, model: lieveContext.state.document,
 				generation: canvasIdentity().stats().generation, instance: identity.identity?.instance ?? null };
 			records.set( element, record ); tickets.set( ticket, record ); changed();
+			if ( kind === 'preview-tab' && detail?.available ) { nestedPanels.set( detail.panels[ detail.index ], record ); }
 		}
 		const labels = { 'empty-add': 'Add section', 'popup-backdrop': 'Edit popup settings', 'popup-close-settings': 'Edit popup close button', 'preview-details': 'Toggle details preview' };
-		const disabled = record => record.detail?.widget === 'listing-slider' ? Boolean( record.element.disabled || record.detail.disabled() ) : Boolean( record.element.disabled || record.kind === 'preview-offcanvas-close' && ! record.detail.dialog.hasAttribute( 'open' ) );
+		const disabled = record => record.detail?.widget === 'listing-slider' ? Boolean( record.element.disabled || record.detail.disabled() ) : Boolean( record.element.disabled || record.detail?.available && ! record.detail.available() || record.kind === 'preview-offcanvas-close' && ! record.detail.dialog.hasAttribute( 'open' ) );
 		const api = Object.freeze( {
 			resolve( element ) {
 				if ( destroyed || element?.ownerDocument !== lieveContext.canvas.ownerDocument ) { return null; }
@@ -523,13 +563,20 @@
 				changed(); return true;
 			},
 			subscribe( callback ) { if ( destroyed ) { return () => {}; } subscribers.add( callback ); return () => subscribers.delete( callback ); },
-			destroy() { destroyed = true; scheduled = false; records.clear(); tickets = new WeakMap(); subscribers.clear(); },
+			destroy() { destroyed = true; scheduled = false; records.clear(); tickets = new WeakMap(); nestedPanels = new WeakMap(); subscribers.clear(); },
 			stats() { return { destroyed, controls: records.size, subscribers: subscribers.size, scheduled, widgetBuilds: builds.slice(), sliderNavigations: navigations.slice(), listingOperations: listingOperations.slice(), offcanvasOperations: offcanvasOperations.slice() }; },
 		} );
 		controlRegistry = { api, register, changed, active: () => ! destroyed,
+			// Selection reveals only the exact ancestor's typed group. The legacy
+			// descendant selector would otherwise clear every inner Tabs instance.
+			reveal( panel ) {
+				const record = nestedPanels.get( panel ); if ( ! record ) { return false; }
+				if ( records.get( record.element ) === record && tickets.get( record.ticket ) === record && valid( record ) ) { activatePreviewTab( record.detail.controls, record.detail.panels, record.element, panel ); }
+				return true;
+			},
 			forget( anchor ) { for ( const [ element, record ] of records ) { if ( record.anchor === anchor ) { records.delete( element ); tickets.delete( record.ticket ); } } changed(); },
 			built( items, start ) { if ( builds.length < 2000 ) { builds.push( { items, ms: performance.now() - start } ); } },
-			reset() { records.clear(); tickets = new WeakMap(); changed(); },
+			reset() { records.clear(); tickets = new WeakMap(); nestedPanels = new WeakMap(); changed(); },
 		};
 		return api;
 	}
@@ -592,7 +639,7 @@
 		// Reject ambiguous projections rather than interpreting content as controls.
 		if ( ! expanded && visual.children.length !== 1 || root?.nodeName !== 'DIV' ) { return; }
 		let labels;
-		if ( nested ) { labels = ( node.children || [] ).map( ( child, index ) => String( child.props?.label ?? ( tabs ? 'Tab ' : 'Item ' ) + ( index + 1 ) ) ); }
+		if ( nested ) { labels = expanded?.labels || ( node.children || [] ).map( ( child, index ) => String( child.props?.label ?? ( tabs ? 'Tab ' : 'Item ' ) + ( index + 1 ) ) ); }
 		else {
 			const source = node.props?.items || '';
 			try { const rows = JSON.parse( source ); if ( rows && typeof rows === 'object' && ( ! Array.isArray( rows ) || rows.some( row => ! Array.isArray( row ) || row.some( value => typeof value !== 'string' ) ) ) ) { return; } } catch ( error ) {
@@ -626,12 +673,13 @@
 			else { control.setAttribute( 'aria-expanded', 'false' ); details.append( control, panel ); oldItems[index].replaceWith( details ); }
 			controls.push( control ); panels.push( panel );
 			controlRegistry.register( control, tabs ? 'preview-tab' : 'preview-accordion', visual, current, {
-				widget: tabs ? 'tabs' : 'accordion', group, index, controls, panels, root, tablist, details, panel,
+				widget: tabs ? 'tabs' : 'accordion', group, index, controls, panels, root, tablist, details, panel, available: expanded?.available,
 				label: ( node.props.editorLabel || node.type ) + ' — ' + ( tabs ? 'Tab: ' : 'Item: ' ) + ( label || String( index + 1 ) ),
 			} );
 		} );
 		if ( tabs ) { oldList.replaceWith( tablist ); activatePreviewTab( controls, panels, controls[0], panels[0] ); }
 		controlRegistry.built( controls.length, start );
+		return { controls, panels };
 	}
 	function registerPreviewSlider( node, visual ) {
 		const start = performance.now(), root = visual.firstElementChild, props = node.props || {}, source = props.items || '';
@@ -915,6 +963,7 @@
 		for ( let parent = selected; parent && parent !== lieveContext.canvas; parent = parent.parentElement ) {
 			if ( parent.matches( 'details,dialog' ) ) { parent.setAttribute( 'open', '' ); }
 			if ( parent.matches( '[role="tabpanel"]' ) ) {
+				if ( controlRegistry?.reveal( parent ) ) { continue; }
 				parent.parentElement.querySelectorAll( ':scope > [role="tabpanel"]' ).forEach( ( panel ) => { panel.hidden = panel !== parent; } );
 				parent.parentElement.querySelectorAll( '[role="tab"][aria-controls]' ).forEach( ( tab ) => { tab.setAttribute( 'aria-selected', String( tab.getAttribute( 'aria-controls' ) === parent.id ) ); } );
 			} else if ( parent.hidden ) { parent.hidden = false; }
@@ -930,7 +979,7 @@
 
 	async function loadElementPreview( node, visual, immediate = false ) {
 		if ( listingProjection && lieveContext.listingEditor?.enabled( node ) ) { return listingProjection.load( node, visual ); }
-		if ( expandedProjection && [ 'template', 'component' ].includes( node.type ) ) { return expandedProjection.load( node, visual ); }
+		if ( expandedProjection && [ 'template', 'component', 'tabs-nested' ].includes( node.type ) ) { return expandedProjection.load( node, visual ); }
 		// CSS changes are applied locally, without a new REST request or preview flash.
 		const previewNode = previewNodeData( node );
 		const key = previewKey( node );

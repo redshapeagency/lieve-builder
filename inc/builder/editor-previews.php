@@ -123,11 +123,11 @@ final class Lieve_Editor_Expanded_Controls {
 
 	public function render( $node, $render ) {
 		$parent = end( $this->stack );
-		if ( $parent && 'container' !== $parent->kind ) { $render(); return; }
+		if ( $parent && ! in_array( $parent->kind, array( 'container', 'tabs-nested' ), true ) ) { $render(); return; }
 		if ( ! $parent ) {
 			if ( $this->root || $node['id'] !== $this->owner['id'] || empty( $node['_lieveTemplateNodePrepared'] ) ||
-				( 'template' === $this->owner['type'] ? 'template' !== $node['type'] || $node['props']['templateId'] !== $this->owner['props']['templateId'] :
-					(int) ( $node['_lieveComponentPostId'] ?? 0 ) !== (int) $this->owner['props']['componentId'] || ( $node['_lieveComponentScope'] ?? '' ) !== $this->owner['id'] ) ) { $this->valid = false; $render(); return; }
+				( 'tabs-nested' === $this->owner['type'] ? 'tabs-nested' !== $node['type'] : ( 'template' === $this->owner['type'] ? 'template' !== $node['type'] || $node['props']['templateId'] !== $this->owner['props']['templateId'] :
+					(int) ( $node['_lieveComponentPostId'] ?? 0 ) !== (int) $this->owner['props']['componentId'] || ( $node['_lieveComponentScope'] ?? '' ) !== $this->owner['id'] ) ) ) { $this->valid = false; $render(); return; }
 		} else {
 			$expected = $parent->expected[ $parent->index++ ] ?? null;
 			if ( ! $expected || $expected['id'] !== $node['id'] || $expected['type'] !== $node['type'] ) { $this->valid = false; $render(); return; }
@@ -140,11 +140,13 @@ final class Lieve_Editor_Expanded_Controls {
 			$id = (int) $node['_lieveComponentPostId']; $revision = $this->dependency( $id, 'component' );
 			$source = array( 'definition' => $id, 'revision' => $revision, 'instance' => $node['_lieveComponentScope'], 'kind' => 'component' );
 		}
-		$kind = in_array( $node['type'], array( 'section', 'container', 'block', 'div', 'template' ), true ) && ! lieve_listing_enabled( $node ) ? 'container' : 'opaque';
-		// Slots, nested widgets, listings and authored HTML remain opaque. Simple
+		$kind = in_array( $node['type'], array( 'section', 'container', 'block', 'div', 'template', 'slot' ), true ) && ! lieve_listing_enabled( $node ) ? 'container' : 'opaque';
+		// Only real canonical child calls are traversed. Authored HTML and listings
+		// remain opaque, including imitated widgets inside an authorized Slot. Simple
 		// Tabs retain the real items renderer's literal labels, including references.
 		// The client verifies the exact source rows; label text grants no authority.
 		if ( 'tabs' === $node['type'] ) { $kind = 'tabs'; }
+		if ( 'tabs-nested' === $node['type'] ) { $kind = 'tabs-nested'; }
 		$frame = (object) array( 'kind' => $kind, 'node' => $node, 'source' => $source, 'index' => 0, 'children' => array(), 'expected' =>
 			'template' === $node['type'] ? ( $node['_lieveTemplateDocument']['children'] ?? array() ) : ( $node['children'] ?? array() ) );
 		if ( $parent ) { $parent->children[] = $frame; } else { $this->root = $frame; }
@@ -154,7 +156,7 @@ final class Lieve_Editor_Expanded_Controls {
 		$frame->html = $html;
 		if ( 'opaque' !== $kind ) { $frame->shell = $this->shell( $html, $node ); if ( 'container' === $kind ) { $frame->html = ''; } }
 		$this->bytes += 'container' !== $kind ? strlen( $html ) : 0;
-		if ( ++$this->nodes > 2000 || $this->bytes > 524288 || 'container' === $kind && $frame->index !== count( $frame->expected ) ) { $this->valid = false; }
+		if ( ++$this->nodes > 2000 || $this->bytes > 524288 || in_array( $kind, array( 'container', 'tabs-nested' ), true ) && $frame->index !== count( $frame->expected ) ) { $this->valid = false; }
 		echo $html;
 	}
 
@@ -165,6 +167,11 @@ final class Lieve_Editor_Expanded_Controls {
 		$data['shell'] = $frame->shell;
 		if ( 'tabs' === $frame->kind ) { $data['items'] = $node['props']['items'] ?? ''; $data['html'] = $frame->html; $data['label'] = $node['props']['label'] ?? ''; $data['presentationId'] = 'lieve-' . lieve_element_number( $node['id'] ); }
 		else { $data['children'] = array_map( array( $this, 'data' ), $frame->children ); }
+		if ( 'tabs-nested' === $frame->kind ) {
+			$data['labels'] = array();
+			foreach ( $frame->expected as $index => $child ) { $data['labels'][] = (string) ( $child['props']['label'] ?? 'Tab ' . ( $index + 1 ) ); }
+			$data['label'] = $node['props']['label'] ?? '';
+		}
 		return $data;
 	}
 
@@ -186,7 +193,7 @@ final class Lieve_Editor_Expanded_Controls {
 	public function result() {
 		foreach ( $this->dependencies as $id => $dependency ) { if ( ! hash_equals( $dependency['revision'], lieve_template_revision( $id ) ) ) { $this->valid = false; } }
 		if ( ! $this->valid || ! $this->root || $this->stack || $this->bytes > 524288 ) { return null; }
-		return array( 'version' => 1, 'owner' => $this->owner['id'], 'type' => $this->owner['type'], 'definition' => (int) $this->owner['props'][ 'component' === $this->owner['type'] ? 'componentId' : 'templateId' ], 'dependencies' => array_values( $this->dependencies ), 'tree' => $this->data( $this->root ) );
+		return array( 'version' => 1, 'owner' => $this->owner['id'], 'type' => $this->owner['type'], 'definition' => (int) ( $this->owner['props'][ 'component' === $this->owner['type'] ? 'componentId' : 'templateId' ] ?? 0 ), 'dependencies' => array_values( $this->dependencies ), 'tree' => $this->data( $this->root ) );
 	}
 }
 
