@@ -3,6 +3,22 @@
 	'use strict';
 	const managers = new WeakMap();
 	const generation = () => Array.from( window.crypto.getRandomValues( new Uint32Array( 4 ) ), value => value.toString( 16 ).padStart( 8, '0' ) ).join( '' );
+	// One protocol validator for both presentation contexts. Neither context trusts
+	// authored IDs, classes or ARIA as session authority.
+	const messageFields = { ready: [], size: [ 'height', 'ready', 'revision' ], select: [], wheel: [ 'deltaX', 'deltaY', 'deltaMode', 'shiftKey', 'clientX', 'clientY' ], contextmenu: [ 'clientX', 'clientY' ], error: [ 'message' ] };
+	function validMessage( event, record, allowed = Object.keys( messageFields ) ) {
+		const data = event.data;
+		if ( event.isTrusted !== true || event.origin !== 'null' || ! data || typeof data !== 'object' || Array.isArray( data ) || event.source !== record.portal.contentWindow || data.lieveCodePreview !== record.channel || ! allowed.includes( data.type ) ) return false;
+		const keys = Object.prototype.hasOwnProperty.call( messageFields, data.type ) && messageFields[data.type];
+		if ( ! keys || ! Object.keys( data ).every( key => [ 'lieveCodePreview', 'type', 'generation', 'sequence', ...keys ].includes( key ) ) || ! Number.isSafeInteger( data.sequence ) || data.sequence <= record.sequence ||
+			( data.type === 'ready' ? record.ready || data.generation !== null && data.generation !== record.generation : data.generation !== record.generation ) ) return false;
+		return ! ( data.type === 'size' && ( data.ready !== true || data.revision !== record.revision || ! Number.isFinite( data.height ) ) ||
+			data.type === 'error' && ( typeof data.message !== 'string' || data.message.length > 240 ) ||
+			data.type === 'wheel' && ( ! [ 0, 1, 2 ].includes( data.deltaMode ) || ! Number.isFinite( data.deltaX ) || ! Number.isFinite( data.deltaY ) || typeof data.shiftKey !== 'boolean' || ! Number.isFinite( data.clientX ) || ! Number.isFinite( data.clientY ) ) ||
+			data.type === 'contextmenu' && ( ! Number.isFinite( data.clientX ) || ! Number.isFinite( data.clientY ) ) );
+	}
+	const isolatedEnabled = () => window.LieveBuilderConfig?.customCode?.isolatedPreview === true;
+	const passiveCanvasEnabled = () => window.LieveBuilderConfig?.customCode?.passiveCanvas === true;
 	function manager( owner ) {
 		if ( managers.has( owner ) ) return managers.get( owner );
 		const frames = new Map(), top = document, listeners = [], mutations = [];
@@ -97,14 +113,7 @@
 			prune();
 			for ( const [ frame, record ] of frames ) {
 				if ( event.source !== record.portal.contentWindow || data.lieveCodePreview !== record.channel ) continue;
-				const fields = { ready: [], size: [ 'height', 'ready', 'revision' ], select: [], wheel: [ 'deltaX', 'deltaY', 'deltaMode', 'shiftKey', 'clientX', 'clientY' ], contextmenu: [ 'clientX', 'clientY' ], error: [ 'message' ] };
-				const keys = Object.prototype.hasOwnProperty.call( fields, data.type ) && fields[data.type];
-				if ( ! keys || ! Object.keys( data ).every( key => [ 'lieveCodePreview', 'type', 'generation', 'sequence', ...keys ].includes( key ) ) || ! Number.isSafeInteger( data.sequence ) || data.sequence <= record.sequence ||
-					( data.type === 'ready' ? record.ready || data.generation !== null && data.generation !== record.generation : data.generation !== record.generation ) ) { counters.denied++; return; }
-				if ( data.type === 'size' && ( data.ready !== true || data.revision !== record.revision || ! Number.isFinite( data.height ) ) ||
-					data.type === 'error' && ( typeof data.message !== 'string' || data.message.length > 240 ) ||
-					data.type === 'wheel' && ( ! [ 0, 1, 2 ].includes( data.deltaMode ) || ! Number.isFinite( data.deltaX ) || ! Number.isFinite( data.deltaY ) || typeof data.shiftKey !== 'boolean' || ! Number.isFinite( data.clientX ) || ! Number.isFinite( data.clientY ) ) ||
-					data.type === 'contextmenu' && ( ! Number.isFinite( data.clientX ) || ! Number.isFinite( data.clientY ) ) ) { counters.denied++; return; }
+				if ( ! validMessage( event, record ) ) { counters.denied++; return; }
 				const routing = performance.now();
 				if ( ! current( record ) || arbiter && ! arbiter.accept( record, data ) ) { counters.denied++; return; }
 				sample( 'routing', routing );
@@ -184,8 +193,111 @@
 		managers.set( owner, api ); return api;
 	}
 	window.LieveCodePreview = {
+		// A presentation lease, not another document controller. No callbacks from
+		// the opaque document can select, edit, save or mutate the editor.
+		createIsolated( { app } ) {
+			let session = null, operation = 0, destroyed = false;
+			const counts = { created: 0, removed: 0, accepted: 0, denied: 0 };
+			const sourceKey = node => JSON.stringify( node.props || {} );
+			const active = item => ! destroyed && session === item && item.owner.current() === true && app.isConnected && item.dialog.isConnected && item.dialog.open;
+			const current = item => active( item ) && item.portal?.isConnected && item.portal.getAttribute( 'sandbox' ) === 'allow-scripts';
+			function status( item, state, message ) { if ( session !== item ) return; item.dialog.dataset.previewState = state; item.status.textContent = message; item.stage.setAttribute( 'aria-busy', String( state === 'loading' ) ); }
+			function isolatedContext( item ) {
+				item.revision++;
+				item.portal.contentWindow.postMessage( { lieveCodePreview: item.channel, generation: item.generation, type: 'context', variables: {}, inherited: 'overflow:auto;', revision: item.revision }, '*' );
+			}
+			function revoke( item ) {
+				// Invalidate before abort/removal; a queued old response cannot reattach.
+				item.operation = ++operation; item.abort?.abort(); item.abort = null;
+				window.clearTimeout( item.timeout ); item.timeout = 0;
+				if ( item.portal ) { item.portal.removeEventListener( 'load', item.load ); item.portal.remove(); item.portal = null; counts.removed++; }
+			}
+			function close( restore = true ) {
+				const item = session; if ( ! item ) return;
+				session = null; revoke( item ); item.observer.disconnect(); item.off.splice( 0 ).forEach( off => off() ); item.dialog.close(); item.dialog.remove();
+				if ( restore && item.owner.current() ) { const target = item.trigger?.isConnected ? item.trigger : app.querySelector( '[data-isolated-code-open]' ); target?.focus( { preventScroll: true } ); }
+				item.owner = item.trigger = null;
+			}
+			function reconcile() {
+				const item = session; if ( ! item ) return;
+				if ( ! app.isConnected ) { api.destroy(); return; }
+				if ( ! active( item ) ) { close( false ); return; }
+				if ( item.key !== sourceKey( item.owner.node ) && item.dialog.dataset.previewState !== 'changed' ) {
+					revoke( item ); status( item, 'changed', 'Code changed. Refresh to start a new preview.' );
+				}
+			}
+			async function refresh() {
+				const item = session; if ( ! item || ! active( item ) ) { close( false ); return; }
+				revoke( item ); const op = item.operation, abort = item.abort = new AbortController(); item.key = sourceKey( item.owner.node );
+				status( item, 'loading', 'Loading preview…' );
+				item.timeout = window.setTimeout( () => { if ( session === item && op === item.operation ) { revoke( item ); status( item, 'error', 'Preview could not initialize. Check your code and refresh.' ); } }, 15000 );
+				try {
+					const response = await ( window.LieveTransport?.fetch || fetch )( item.owner.url, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': item.owner.nonce }, body: JSON.stringify( { node: item.owner.node, isolatedCustomCode: true, executeCustomCode: false } ), signal: abort.signal } );
+					if ( ! active( item ) || op !== item.operation || abort.signal.aborted || item.key !== sourceKey( item.owner.node ) ) { reconcile(); return; }
+					if ( ! response.ok ) throw new Error( 'unavailable' );
+					const data = await response.json();
+					if ( ! active( item ) || op !== item.operation || abort.signal.aborted ) return;
+					if ( data.isolatedCustomCode !== true || data.phpExecuted !== false || typeof data.html !== 'string' ) throw new Error( 'invalid-preview' );
+					const fragment = document.createElement( 'template' ); fragment.innerHTML = data.html;
+					const frames = fragment.content.querySelectorAll( 'iframe[data-lieve-code-preview]' ), frame = frames[0];
+					if ( frames.length !== 1 || frame.getAttribute( 'sandbox' ) !== 'allow-scripts' || ! /^[a-f0-9]{32}$/.test( frame.dataset.lieveCodeChannel ) || ! frame.hasAttribute( 'data-lieve-code-source' ) ) throw new Error( 'invalid-frame' );
+					// The envelope comes only from the authenticated existing renderer.
+					// Authored content is an escaped string inside it, never UI markup.
+					const source = frame.getAttribute( 'data-lieve-code-source' );
+					item.abort = null; item.channel = frame.dataset.lieveCodeChannel; item.generation = generation(); item.sequence = item.revision = 0; item.ready = false;
+					const portal = item.portal = document.createElement( 'iframe' ); portal.title = 'Isolated preview · ' + item.owner.label; portal.setAttribute( 'sandbox', 'allow-scripts' ); portal.referrerPolicy = 'no-referrer';
+					item.load = () => {
+						if ( ! current( item ) || op !== item.operation ) return;
+						// A navigation is not an automatic lease for another document.
+						if ( item.loaded ) { revoke( item ); status( item, 'error', 'Preview navigated away. Refresh to restart.' ); return; }
+						item.loaded = true;
+						// Ready can precede load. Require a fresh bridge acknowledgement
+						// after the first native load, so an early self-navigation cannot
+						// reuse the previous document's queued size/readiness message.
+						if ( item.ready ) isolatedContext( item );
+					};
+					item.loaded = false; portal.addEventListener( 'load', item.load ); portal.srcdoc = source; item.stage.replaceChildren( portal ); counts.created++;
+				} catch ( error ) {
+					if ( session !== item || op !== item.operation || abort.signal.aborted ) return;
+					revoke( item ); status( item, 'error', 'Preview is unavailable. Check your code, permissions or connection, then refresh.' );
+				}
+			}
+			function open( owner, trigger ) {
+				if ( destroyed || ! isolatedEnabled() || owner.node?.type !== 'html' || owner.current() !== true || ! app.isConnected ) return false;
+				close( false );
+				const dialog = document.createElement( 'dialog' ); dialog.className = 'lieve-isolated-code-dialog lieve-modal-skin'; dialog.setAttribute( 'aria-labelledby', 'lieve-isolated-code-title' ); dialog.setAttribute( 'aria-describedby', 'lieve-isolated-code-contract' );
+				dialog.innerHTML = '<header><div><h2 id="lieve-isolated-code-title">Isolated Custom Code Preview</h2><p data-preview-owner></p></div><button type="button" class="lieve-button-secondary" data-preview-close aria-label="Close isolated preview">Close</button></header><p id="lieve-isolated-code-contract">Local HTML, CSS and JavaScript only. The canvas stays passive. PHP is not executed; the full site DOM, plugins and form submissions are not available here. Public pages are unchanged.</p><div class="lieve-isolated-code-stage" aria-busy="true"></div><footer><p role="status" aria-live="polite" data-preview-status></p><button type="button" class="lieve-button-secondary" data-preview-refresh>Refresh preview</button></footer>';
+				const item = session = { owner, trigger, dialog, key: sourceKey( owner.node ), stage: dialog.querySelector( '.lieve-isolated-code-stage' ), status: dialog.querySelector( '[data-preview-status]' ), off: [], operation: ++operation, timeout: 0, portal: null };
+				dialog.querySelector( '[data-preview-owner]' ).textContent = owner.label;
+				const listen = ( target, type, fn, options ) => { target.addEventListener( type, fn, options ); item.off.push( () => target.removeEventListener( type, fn, options ) ); };
+				listen( dialog.querySelector( '[data-preview-close]' ), 'click', () => close() ); listen( dialog.querySelector( '[data-preview-refresh]' ), 'click', refresh );
+				listen( dialog, 'cancel', event => { event.preventDefault(); close(); } );
+				listen( window, 'pagehide', event => { if ( event.persisted ) close( false ); else api.destroy(); } );
+				listen( document, 'visibilitychange', () => { if ( document.hidden ) close( false ); } );
+				listen( window, 'message', event => {
+					if ( ! current( item ) ) { reconcile(); return; }
+					if ( ! validMessage( event, item, [ 'ready', 'size', 'error' ] ) ) { counts.denied++; return; }
+					item.sequence = event.data.sequence; counts.accepted++;
+					if ( event.data.type === 'ready' ) {
+						item.ready = true; isolatedContext( item );
+					} else if ( event.data.type === 'size' ) {
+						if ( ! item.loaded ) return;
+						window.clearTimeout( item.timeout ); item.timeout = 0;
+						if ( item.dialog.dataset.previewState === 'loading' ) status( item, 'ready', 'Ready · changes stay inside this preview' );
+					} else {
+						// Never display authored exception text or stack traces in admin UI.
+						window.clearTimeout( item.timeout ); item.timeout = 0; status( item, 'error', 'JavaScript reported an error. Check your code and refresh.' );
+					}
+				} );
+				item.observer = new MutationObserver( reconcile ); item.observer.observe( app, { childList: true, subtree: true } ); if ( app.parentElement ) item.observer.observe( app.parentElement, { childList: true } );
+				app.appendChild( dialog ); dialog.showModal(); dialog.querySelector( '[data-preview-close]' ).focus( { preventScroll: true } ); refresh(); return true;
+			}
+			const api = Object.freeze( { open, close, reconcile, destroy() { close( false ); destroyed = true; app = null; }, stats() { return { ...counts, open: Boolean( session ), frames: Number( Boolean( session?.portal ) ), listeners: session?.off.length || 0, observers: Number( Boolean( session ) ), timers: Number( Boolean( session?.timeout ) ), requests: Number( Boolean( session?.abort && ! session.abort.signal.aborted ) ), destroyed }; } } );
+			return api;
+		},
 		// Passive satellite. Ordinary builder never constructs or mounts this.
 		createParent( { viewport, controller, context, cancelDrag = () => {}, cancelCommands = () => {}, onOutline = () => {} } ) {
+			if ( passiveCanvasEnabled() ) return null;
 			let state = 'created', surface = null, valid = null, menuOwner = null, menuElement = null, focusFrame = 0, focusEpoch = 0;
 			const service = manager( viewport.document ), listeners = [];
 			const listen = ( target, type, fn, options ) => { target.addEventListener( type, fn, options ); listeners.push( () => target.removeEventListener( type, fn, options ) ); };
@@ -249,11 +361,27 @@
 			} );
 		},
 		mount( root, callbacks = {} ) {
+			// The server renders inert HTML/CSS in this mode. Do not construct the
+			// legacy manager, executable satellite, or nested layout frames.
+			if ( passiveCanvasEnabled() ) return;
+			if ( isolatedEnabled() ) {
+				const passive = () => {
+					if ( ! root.isConnected || ! callbacks.binding?.current() || callbacks.binding.root !== root ) return;
+					// Nested under the unchanged script-disabled composition sandbox.
+					// Never promote these layout frames to executable parent Portals.
+					root.querySelectorAll( 'iframe[data-lieve-code-preview]' ).forEach( frame => {
+						const source = frame.getAttribute( 'data-lieve-code-source' );
+						if ( source !== null ) { frame.removeAttribute( 'data-lieve-code-source' ); frame.srcdoc = source; frame.style.height = '240px'; frame.style.pointerEvents = 'none'; frame.tabIndex = -1; frame.setAttribute( 'aria-hidden', 'true' ); }
+					} );
+				};
+				if ( root.isConnected ) passive(); else window.queueMicrotask( passive );
+				return;
+			}
 			// Cached previews are built in a detached parent-document visual. Wait for
 			// insertion/adoption before choosing the owner and consuming frame source.
 			if ( ! root.isConnected ) { window.queueMicrotask( () => { if ( root.isConnected ) manager( root.ownerDocument ).mount( root, callbacks ); } ); return; }
 			manager( root.ownerDocument ).mount( root, callbacks );
 		},
-		refresh( root ) { if ( root?.ownerDocument ) manager( root.ownerDocument ).refresh(); }
+		refresh( root ) { if ( ! passiveCanvasEnabled() && ! isolatedEnabled() && root?.ownerDocument ) manager( root.ownerDocument ).refresh(); }
 	};
 } )();

@@ -94,7 +94,13 @@
 		function go( target ) {
 			if ( ! current() ) { return; }
 			const points = stops(); target = Math.max( 0, Math.min( points.length - 1, target ) ); const rtl = win.getComputedStyle( track ).direction === 'rtl'; destination = target;
-			track.scrollBy( { left: ( points[target].offset + leading() ) * ( rtl ? -1 : 1 ), behavior: media.matches || setting( 'motion' ) === 'instant' ? 'instant' : 'smooth' } );
+			const behavior = media.matches || setting( 'motion' ) === 'instant' ? 'instant' : 'smooth';
+			if ( binding ) {
+				track.scrollBy( { left: ( points[target].offset + leading() ) * ( rtl ? -1 : 1 ), behavior } );
+			} else {
+				// An absolute destination replaces native scrolling already in progress.
+				track.scrollTo( { left: points[target].offset * ( rtl ? -1 : 1 ), behavior } );
+			}
 			if ( binding ) { sync(); navigationTicks = 0; if ( destination !== null && ! navigationFrame ) { navigationFrame = clock.requestAnimationFrame( observeNavigation ); } }
 		}
 		function schedule() {

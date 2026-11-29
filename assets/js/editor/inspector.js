@@ -2,7 +2,7 @@
 	'use strict';
 	window.LieveEditorControllers ||= {};
 	window.LieveEditorControllers[ 'inspector' ] = function create( lieveContext ) {
-	let inspectorOwner = null, preservedView = null, expandedCode = null;
+	let inspectorOwner = null, preservedView = null, expandedCode = null, isolatedPreview = null;
 	function inspectorSettingSummary( node ) {
 		const sharedClass = node?.type === 'popup-shell' ? null : lieveContext.editingClass();
 		if ( sharedClass ) {
@@ -220,6 +220,9 @@
 				contentControls += lieveContext.richTextControl( 'Rich Text', 'content' );
 				break;
 			case 'html':
+				if ( lieveContext.config.customCode?.isolatedPreview === true ) {
+					contentControls += '<div class="lieve-isolated-code-entry"><button type="button" class="lieve-button-secondary" data-isolated-code-open aria-haspopup="dialog">Open isolated preview</button><p class="lieve-element-help">Try this block separately. The canvas stays passive; the public site is unchanged.</p></div>';
+				}
 				contentControls += '<p class="lieve-custom-code-status">PHP execution: <strong>' + ( lieveContext.config.customCode?.phpEnabled ? 'Enabled in Settings' : 'Disabled in Settings → General' ) + '</strong></p>';
 				contentControls += lieveContext.control( 'Live PHP preview', 'phpPreview', 'checkbox' ) + lieveContext.control( 'Suppress PHP errors', 'suppressPhpErrors', 'checkbox' ) + lieveContext.control( 'Dynamic data', 'dynamicCode', 'checkbox' );
 				contentControls += '<p class="lieve-element-help">Live preview runs trusted PHP after code changes. It has full server access, not a PHP sandbox. Suppression hides diagnostics, not authorization or Save errors.</p>';
@@ -310,6 +313,7 @@
 	function renderInspector() {
 		lieveContext.inspectorRevision++;
 		lieveContext.inspectorSelects.forEach( select => select.destroy() ); lieveContext.inspectorSelects = [];
+		isolatedPreview?.reconcile();
 		const sameOwner = inspectorOwner?.model === lieveContext.state.document && inspectorOwner.node.id === lieveContext.state.selectedId && lieveContext.findNode( lieveContext.state.document.children, inspectorOwner.node.id ) === inspectorOwner.node;
 		const keepCodeOwner = sameOwner && expandedCode?.owner === inspectorOwner;
 		// Only the existing explicit view-preservation transaction (e.g. accepted
@@ -441,6 +445,15 @@
 			field.addEventListener( 'input', update ); field.addEventListener( 'change', update ); field.addEventListener( 'compositionend', update );
 			field.addEventListener( 'blur', () => { if ( isCurrent() && field.isConnected ) { lieveContext.liveEdit = null; } } );
 		} );
+		lieveContext.inspector.querySelector( '[data-isolated-code-open]' )?.addEventListener( 'click', event => {
+			if ( ! isCurrent() || ! event.isTrusted || lieveContext.config.customCode?.isolatedPreview !== true ) return;
+			lieveContext.codeFields?.flush();
+			isolatedPreview ||= window.LieveCodePreview.createIsolated( { app: lieveContext.app } );
+			const postId = lieveContext.config.postId;
+			isolatedPreview.open( { node, label: node.props?.editorLabel || 'Custom Code · ' + node.id, url: lieveContext.config.elementPreviewUrl, nonce: lieveContext.config.nonce,
+				current: () => lieveContext.config.postId === postId && lieveContext.state.document === model && lieveContext.state.selectedId === node.id && lieveContext.findNode( model.children, node.id ) === node && lieveContext.inspector.isConnected && ! lieveContext.viewport?.readiness?.().destroyed && ! lieveContext.viewport?.readiness?.().suspended && path.every( ( entry, index ) => ( index ? path[index - 1].node.children : model.children ) === entry.nodes && entry.nodes[entry.index] === entry.node )
+			}, event.currentTarget );
+		} );
 		const phpToggle = lieveContext.inspector.querySelector( '[data-prop="phpPreview"]' ); if ( phpToggle ) { phpToggle.disabled = ! lieveContext.config.customCode?.phpEnabled || ! lieveContext.config.customCode?.canAuthor; }
 		lieveContext.inspector.querySelectorAll( '[data-clear-code]' ).forEach( button => button.addEventListener( 'click', () => { if ( ! isCurrent() ) { return; } lieveContext.liveEdit = null; writeCustomCode( node.id, button.dataset.clearCode, '' ); lieveContext.liveEdit = null; lieveContext.codeEditor?.refresh(); } ) );
 		lieveContext.inspector.querySelectorAll( '[data-code-dynamic]' ).forEach( button => button.addEventListener( 'click', () => { if ( isCurrent() ) { openCodeDynamic( button ); } } ) );
@@ -552,6 +565,10 @@
 			lieveContext.updateSelectionOutline();
 		}
 	}
-	return { inspectorSettingSummary, settingIndicator, refreshInspectorIndicators, inspectorContextSummary, inspectorContextMarkup, syncInspectorContext, interactionElementChoices, validateInteractions, openPopupSettings, renderPopupInspector, writeCustomCode, openCodeDynamic, renderContentPanel, enhanceInspectorSelects, mountInspectorRichText, mountInspectorCode, renderInspector, preserveInspectorScroll, preserveEditorScroll };
+	function disposeIsolatedPreview() {
+		isolatedPreview?.destroy();
+		isolatedPreview = null;
+	}
+	return { inspectorSettingSummary, settingIndicator, refreshInspectorIndicators, inspectorContextSummary, inspectorContextMarkup, syncInspectorContext, interactionElementChoices, validateInteractions, openPopupSettings, renderPopupInspector, writeCustomCode, openCodeDynamic, renderContentPanel, enhanceInspectorSelects, mountInspectorRichText, mountInspectorCode, renderInspector, preserveInspectorScroll, preserveEditorScroll, disposeIsolatedPreview };
 	};
 } )();

@@ -133,17 +133,41 @@ function lieve_custom_code_preview_frame( $node, $html, $css, $js ) {
 	return '<iframe data-lieve-code-preview data-lieve-code-channel="' . esc_attr( $channel ) . '" data-lieve-code-node="' . esc_attr( $node['_lieveListingSourceId'] ?? $node['id'] ) . '" title="' . esc_attr( __( 'Custom Code preview', 'lieve-builder' ) ) . '" sandbox="allow-scripts" referrerpolicy="no-referrer" data-lieve-code-source="' . esc_attr( $document ) . '"></iframe>';
 }
 
+/** Select the same editor mode for canvas input and Custom Code previews. */
+function lieve_parent_owned_editor_enabled() {
+	if ( defined( 'LIEVE_LEGACY_EDITOR' ) && true === LIEVE_LEGACY_EDITOR ) {
+		return false;
+	}
+	// Existing sites can still opt out by setting an older flag to false.
+	foreach ( array( 'LIEVE_EXPERIMENTAL_PARENT_OWNED_EDITOR', 'LIEVE_EXPERIMENTAL_ISOLATED_CODE_PREVIEW', 'LIEVE_EXPERIMENTAL_PASSIVE_CODE_CANVAS' ) as $flag ) {
+		if ( defined( $flag ) && false === constant( $flag ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/** An executable preview requires permission to author Custom Code. */
+function lieve_isolated_code_preview_enabled() {
+	return lieve_parent_owned_editor_enabled() && lieve_can_author_custom_code();
+}
+
+function lieve_passive_code_canvas_enabled() {
+	return lieve_parent_owned_editor_enabled();
+}
+
 function lieve_render_custom_code( $node ) {
 	list( $source, $css, $js ) = lieve_custom_code_sources( $node['_lieveCustomCodeSource'] ?? $node );
 	$plain_html = $node['props']['content'] ?? '';
 	$preview = ! empty( $GLOBALS['lieve_element_preview'] );
+	$passive = $preview && lieve_passive_code_canvas_enabled() && empty( $GLOBALS['lieve_isolated_code_preview'] );
 	$approved = lieve_custom_code_is_approved( $node, (int) ( $GLOBALS['lieve_document_source_id'] ?? 0 ) );
 	$preview_author = $preview && lieve_can_author_custom_code() && ( empty($node['_lieveComponentScope']) || $approved );
 	$execute = ( ! $preview && $approved || $preview_author && ! empty( $GLOBALS['lieve_custom_code_preview'] ) ) && function_exists( 'lieve_theme_setting' ) && lieve_theme_setting( 'execute_php' ) && lieve_custom_code_policy_allows_php();
 	$php = $execute && lieve_custom_code_has_php( $source );
 	if ( $preview && ! empty($node['_lieveComponentScope']) && ( !$approved || empty($node['props']['phpPreview']) ) ) { $php=false; }
 	$suppress = ! empty( $node['props']['suppressPhpErrors'] );
-	if ( ! empty( $GLOBALS['lieve_disable_php_preview'] ) ) { $php = false; }
+	if ( $passive || ! empty( $GLOBALS['lieve_disable_php_preview'] ) ) { $php = false; }
 	if ( $preview && !empty($node['_lieveComponentScope']) && lieve_custom_code_has_php($source) && !$php ) { echo '<p data-editor-ui>' . esc_html__('Shared Custom Code: live PHP preview is off or the model code needs an authorized Save.','lieve-builder') . '</p>'; return; }
 	if ( $php ) {
 		try {
@@ -160,7 +184,10 @@ function lieve_render_custom_code( $node ) {
 	// authored protocol, and dynamic text never becomes executable markup.
 	if ( ! $php ) { $html = function_exists( 'lieve_safe_html' ) ? lieve_safe_html( $html ) : wp_kses_post( $html ); }
 	if ( function_exists( 'lieve_component_code_markup' ) ) { $html = lieve_component_code_markup( $html, $node, $css ); }
-	if ( $preview && ( $php || '' !== trim( $js ) && ( $approved || $preview_author ) ) ) {
+	if ( $passive && '' === trim( $html ) ) {
+		$html = '<span data-editor-ui class="lieve-editor-preview-message">' . esc_html__( 'Custom Code · no passive output. Use the isolated preview to test JavaScript.', 'lieve-builder' ) . '</span>';
+	}
+	if ( $preview && ! $passive && ( ! empty( $GLOBALS['lieve_isolated_code_preview'] ) || $php || '' !== trim( $js ) && ( $approved || $preview_author ) ) ) {
 		echo lieve_custom_code_preview_frame( $node, $html, $approved || $preview_author ? $css : '', $approved || $preview_author ? $js : '' ); return;
 	}
 	echo $html;

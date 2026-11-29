@@ -56,6 +56,20 @@ function lieve_rest_preview_element( $request ) {
 	$node = lieve_sanitize_node( $payload['node'] ?? null, 0, $count );
 	$post = get_post( (int) $request['id'] );
 	if ( ! $node || ! $post ) { return new WP_Error( 'lieve_invalid_preview', __( 'Invalid element preview.', 'lieve-builder' ), array( 'status' => 400 ) ); }
+	if ( true === ( $payload['isolatedCustomCode'] ?? false ) ) {
+		if ( ! lieve_isolated_code_preview_enabled() || 'html' !== $node['type'] || ! empty( $payload['executeCustomCode'] ) ) {
+			return new WP_Error( 'lieve_isolated_preview_unavailable', __( 'Isolated Custom Code Preview is unavailable.', 'lieve-builder' ), array( 'status' => 403 ) );
+		}
+		$previous = $GLOBALS['lieve_isolated_code_preview'] ?? null;
+		$GLOBALS['lieve_isolated_code_preview'] = true;
+		try {
+			// Use the existing renderer and opaque-frame bridge. PHP is never
+			// executed here: server-side code is not a browser sandbox.
+			return rest_ensure_response( array( 'html' => lieve_render_editor_preview( $node, $post, false ), 'isolatedCustomCode' => true, 'phpExecuted' => false ) );
+		} finally {
+			if ( null === $previous ) { unset( $GLOBALS['lieve_isolated_code_preview'] ); } else { $GLOBALS['lieve_isolated_code_preview'] = $previous; }
+		}
+	}
 	if ( true === ( $payload['listingProjection'] ?? false ) && lieve_listing_enabled( $node ) ) {
 		return rest_ensure_response( lieve_editor_listing_preview( $node, $post ) );
 	}
@@ -192,7 +206,7 @@ function lieve_rest_save_page_document( $request ) {
 	$template_type       = '';
 	$template_conditions = array();
 
-	// One verified write set: content failure must also roll back SEO, Head and Markup.
+	// Save content and metadata together so a failed write can restore both.
 	$values = array();
 	if ( $request->has_param( 'seo' ) ) { $values[LIEVE_META_SEO] = $seo; $values['_lieve_seo_noindex'] = $seo['output'] && 'noindex' === $seo['index'] ? '1' : null; }
 	if ( null !== $head ) { $values[LIEVE_META_HEAD] = $head ?: null; }
@@ -205,7 +219,7 @@ function lieve_rest_save_page_document( $request ) {
 	 * Fires after a builder document is saved.
 	 *
 	 * @param int   $post_id Post ID.
-	 * @param array $clean   Sanitized builder document.
+	 * @param array $clean   The sanitized document.
 	 */
 	if ( ! $metadata_only ) { do_action( 'lieve_builder_saved', $post_id, $clean ); }
 	else { $clean = lieve_get_document( $post_id ); unset( $clean['sourcePostId'] ); $header_template_id = lieve_get_assigned_template_id( $post_id, 'header' ); $footer_template_id = lieve_get_assigned_template_id( $post_id, 'footer' ); }

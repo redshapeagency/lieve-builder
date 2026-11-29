@@ -12,6 +12,8 @@
 html:has(> body.lieve-preview-document) { margin: 0; padding: 0; scrollbar-gutter: auto; }
 body.lieve-preview-document { display: block; position: static; width: 100%; height: auto; min-height: 100vh; margin: 0; padding: 0; background: #fff; overflow: auto; }
 body.lieve-preview-document #lieve-canvas { display: block; width: 100%; min-height: 100vh; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; overflow: visible; contain: none; transition: none; }
+/* Keep a nonmodal preview panel above following elements in normal paint order. */
+:where(body.lieve-preview-document .lieve-offcanvas-preview-dialog[open]) { z-index: 1; }
 /* Passive hints use the same inverse scale, with breathing room inside small roots.
    No padding or font is assigned to their authored layout container. */
 body.lieve-preview-document #lieve-canvas .lieve-editor-children:empty::after {

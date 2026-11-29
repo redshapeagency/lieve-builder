@@ -16,6 +16,7 @@
 		return;
 	}
 	initialized.add( app );
+	const parentOwnedCanvas = config.canvasInput?.parentOwned === true && config.customCode?.passiveCanvas === true;
 
 	// @lieve-controller-bridge-start
 	// Live accessors preserve one workspace state, including values changed while awaiting a request.
@@ -33,6 +34,7 @@
 		get bindStyleControls() { return bindStyleControls; },
 		get canNest() { return canNest; },
 		get canvas() { return canvas; },
+		get parentOwnedCanvas() { return parentOwnedCanvas; },
 		get canvasIdentity() { return canvasIdentity; },
 		get canvasDrag() { return canvasDrag; }, set canvasDrag( value ) { canvasDrag = value; },
 		get canvasInitializing() { return canvasInitializing; }, set canvasInitializing( value ) { canvasInitializing = value; },
@@ -215,13 +217,16 @@
 		get wrapSelected() { return wrapSelected; },
 	};
 	const { refreshPopupChoices, renderTemplateSettings, closeConditions, applyConditions, openConditions, closeTemplateLibrary, loadTemplates, renderTemplateLibrary, renderTemplateAssignments, applyTemplate, openTemplateLibrary } = window.LieveEditorControllers[ 'library' ]( controllerContext );
-	const { canNest, clone, normalizeDocument, uid, escapeHtml, makeBlock, findNode, findParent, containsId, nodeDepth, subtreeDepth, nodeCount, canDrop, removeNode, insertRelative, cloneWithNewIds, documentWithNewIds, serializeSnapshot, snapshot, restoreSnapshot, commit, liveChange, undo, redo, addBlock, deleteSelected, pasteAllContent, clearAllContent, duplicateSelected, moveSelected, moveRelative, moveInside, moveToRoot, pasteElement, wrapSelected, walkNodes } = window.LieveEditorControllers[ 'document' ]( controllerContext );
+	const documentController = window.LieveEditorControllers[ 'document' ]( controllerContext );
+	const { canNest, clone, normalizeDocument, uid, escapeHtml, makeBlock, findNode, findParent, containsId, nodeDepth, subtreeDepth, nodeCount, canDrop, removeNode, insertRelative, cloneWithNewIds, documentWithNewIds, serializeSnapshot, snapshot, restoreSnapshot, commit, liveChange, undo, redo, addBlock, deleteSelected, pasteAllContent, clearAllContent, duplicateSelected, moveSelected, moveRelative, moveInside, moveToRoot, pasteElement, wrapSelected, walkNodes } = documentController;
 	const { closeContextMenu, copyElementStyles, elementClassAssignments, elementClassSummary, syncElementClassSummary, canTransferElementClasses, copyElementClasses, pasteElementClasses, canTransferElementInteractions, copyElementInteractions, pasteElementInteractions, contextTransferRow, runContextAction, openContextMenu } = window.LieveEditorControllers[ 'context-menu' ]( controllerContext );
-	const { canvasIdentity, styleString, createChildren, createNodeElement, prepareEditorRoot, prepareHtmlFragment, editorBounds, previewNodeData, previewKey, seedElementPreviews, handlePreviewInteraction, revealSelectedPreview, clearDropIndicators, loadElementPreview, selectElement, renderCanvasStyles, observeSelectionLayout, updateSelectionOutline, renderCanvasElement, renderCanvas } = window.LieveEditorControllers[ 'canvas' ]( controllerContext );
-	const { destroy: destroyStructure, renameElement, beginTreeRename, clearTreeDragPreview, setTreeDragPreview, clearTreeDropPlaceholder, treeDropDestination, validTreeDrop, treeDropChangesPosition, treeDropPosition, treeRowDropPosition, resolveTreeDrop, showTreeDropPlaceholder, clearTreeDragMotion, updateTreeHover, treeScrollVelocity, scrollTreeDrag, moveTreeElement, applyTreeDrop, handleTreeDragOver, handleTreeDrop, cancelTreeDrag, handleTreeKeyDown, renderTreeBranch, renderStructure } = window.LieveEditorControllers[ 'structure' ]( controllerContext );
+	const canvasController = window.LieveEditorControllers[ 'canvas' ]( controllerContext );
+	const { canvasIdentity, styleString, createChildren, createNodeElement, prepareEditorRoot, prepareHtmlFragment, editorBounds, previewNodeData, previewKey, seedElementPreviews, handlePreviewInteraction, revealSelectedPreview, clearDropIndicators, loadElementPreview, selectElement, renderCanvasStyles, observeSelectionLayout, updateSelectionOutline, renderCanvasElement, renderCanvas } = canvasController;
+	const structureController = window.LieveEditorControllers[ 'structure' ]( controllerContext );
+	const { destroy: destroyStructure, renameElement, beginTreeRename, clearTreeDragPreview, setTreeDragPreview, clearTreeDropPlaceholder, treeDropDestination, validTreeDrop, treeDropChangesPosition, treeDropPosition, treeRowDropPosition, resolveTreeDrop, showTreeDropPlaceholder, clearTreeDragMotion, updateTreeHover, treeScrollVelocity, scrollTreeDrag, moveTreeElement, applyTreeDrop, handleTreeDragOver, handleTreeDrop, cancelTreeDrag, handleTreeKeyDown, renderTreeBranch, renderStructure } = structureController;
 	const { control, selectControl, richTextControl, dynamicDataButton, styleCategoryIcon, group, parseItems, repeaterControl } = window.LieveEditorControllers[ 'controls' ]( controllerContext );
 	const { editingClass, inspectorStyleValues, writeClassStyles, changeClassTarget, refreshClassStyleFields, dimensionControlParts, spacingLinkKey, toggleSpacingLink, spacingLinkProperties, spacingLinkStatus, spacingLinkIcon, renderSpacingLinks, fontFamilyOptions, styleControl, gradientRepeater, editGradientRows, renderStylePanel, bindStyleControls } = window.LieveEditorControllers[ 'inspector-style' ]( controllerContext );
-	const { inspectorSettingSummary, settingIndicator, refreshInspectorIndicators, inspectorContextSummary, inspectorContextMarkup, syncInspectorContext, interactionElementChoices, validateInteractions, openPopupSettings, renderPopupInspector, writeCustomCode, openCodeDynamic, renderContentPanel, enhanceInspectorSelects, mountInspectorRichText, mountInspectorCode, renderInspector, preserveInspectorScroll, preserveEditorScroll } = window.LieveEditorControllers[ 'inspector' ]( controllerContext );
+	const { inspectorSettingSummary, settingIndicator, refreshInspectorIndicators, inspectorContextSummary, inspectorContextMarkup, syncInspectorContext, interactionElementChoices, validateInteractions, openPopupSettings, renderPopupInspector, writeCustomCode, openCodeDynamic, renderContentPanel, enhanceInspectorSelects, mountInspectorRichText, mountInspectorCode, renderInspector, preserveInspectorScroll, preserveEditorScroll, disposeIsolatedPreview } = window.LieveEditorControllers[ 'inspector' ]( controllerContext );
 	const { elementIdError, bindElementId, customAttributeRows, customAttributeNameAllowed, customAttributeValueAllowed, customAttributeErrors, writeCustomAttributes, customAttributeIcon, customAttributesControl, bindCustomAttributes, validateCustomAttributes, automaticHtmlId, automaticDataId, identityEnabled, elementIdentityControl, syncIdentityControls, bindIdentityControls, elementMarkupClassOptions, markupResetIcon, markupResetButton, elementMarkupClassesControl, markupClassesResetControl, bindMarkupClasses } = window.LieveEditorControllers[ 'inspector-markup' ]( controllerContext );
 	const { closeTokenPicker, refreshStyleColorSwatch, tokenColorPreview, openTokenPicker, openDynamicPicker, chooseImage } = window.LieveEditorControllers[ 'pickers' ]( controllerContext );
 	const { save } = window.LieveEditorControllers[ 'save' ]( controllerContext );
@@ -229,11 +234,64 @@
 
 
 	const canvas = document.getElementById( 'lieve-canvas' );
-	window.addEventListener( 'pagehide', event => { if ( ! event.persisted ) { destroyStructure?.(); canvasIdentity().destroy(); } } );
+	if ( ! parentOwnedCanvas ) { window.addEventListener( 'pagehide', event => { if ( ! event.persisted ) { destroyStructure?.(); canvasIdentity().destroy(); } } ); }
 	window.LieveWorkspace?.createPanelResize( { app, storageKey: config.layoutStorageKey } );
-	const viewport = window.LieveViewport?.create( { canvas, app, styles: config.viewportStyles || [], styleTexts: config.viewportStyleTexts || {}, inlineCss: config.viewportInlineCss || '', verifiedCss: true, initialWidth: config.breakpoints?.find( item => item.base )?.width, onResize: () => window.requestAnimationFrame( updateSelectionOutline ), onReady: () => window.LieveEditorStartup?.ready(), onError: () => window.LieveEditorStartup?.fail() } ) || null;
+	let parentInput = null, parentCommands = null, parentCanvasDisposed = false, parentResizeFrame = 0;
+	let refreshAfterSuspension = false;
+	function abortElementPreviews() {
+		previewJobs.forEach( job => { job.controller.abort(); window.clearTimeout( job.timer ); } ); previewJobs.clear();
+	}
+	function suspendParentPreviews( event ) {
+		if ( ! event.persisted || parentCanvasDisposed ) { return; }
+		window.cancelAnimationFrame( parentResizeFrame ); parentResizeFrame = 0;
+		const listing = canvasController.canvasListingProjection(), expanded = canvasController.canvasExpandedProjection();
+		refreshAfterSuspension = Boolean( previewJobs.size || listing.stats().pending || expanded.stats().pending );
+		if ( refreshAfterSuspension ) { abortElementPreviews(); listing.reset(); expanded.reset(); }
+	}
+	function resumeParentPreviews( event ) {
+		if ( ! event.persisted || ! refreshAfterSuspension || parentCanvasDisposed ) { return; }
+		refreshAfterSuspension = false; renderCanvas();
+	}
+	function resizeCanvasOutline() {
+		if ( ! parentOwnedCanvas ) { window.requestAnimationFrame( updateSelectionOutline ); return; }
+		if ( parentCanvasDisposed || parentResizeFrame ) { return; }
+		parentResizeFrame = window.requestAnimationFrame( () => { parentResizeFrame = 0; if ( ! parentCanvasDisposed ) { updateSelectionOutline(); } } );
+	}
+	function disposeParentCanvas() {
+		if ( parentCanvasDisposed ) { return; }
+		parentCanvasDisposed = true;
+		disposeIsolatedPreview();
+		parentInput?.destroy(); parentCommands?.destroy(); canvasDrag?.destroy();
+		parentInput = parentCommands = canvasDrag = null;
+		window.removeEventListener( 'pagehide', suspendParentPreviews ); window.removeEventListener( 'pageshow', resumeParentPreviews );
+		window.cancelAnimationFrame( parentResizeFrame ); parentResizeFrame = 0; refreshAfterSuspension = false;
+		abortElementPreviews();
+		canvasController.canvasListingProjection().destroy(); canvasController.canvasExpandedProjection().destroy(); canvasController.canvasControls().destroy();
+		window.LieveListings?.destroy( canvas ); motionEditor?.stop();
+		window.cancelAnimationFrame( selectionFrame ); selectionResizeObserver?.disconnect(); selectionOutline?.remove();
+		destroyStructure(); canvasIdentity().destroy();
+	}
+	function failCanvas() {
+		window.LieveEditorStartup?.fail();
+		if ( parentOwnedCanvas ) { disposeParentCanvas(); viewport?.destroy(); }
+	}
+	function mountParentCanvas() {
+		if ( parentCanvasDisposed || ! workspaceTools ) { return false; }
+		canvasDrag = window.LieveCanvasDrag.createParent( { viewport, controller: canvasController, document: documentController, structure: structureController, context: controllerContext, catalogue: workspaceTools, external: true } );
+		parentCommands = window.LieveViewport.createInteractionCommands( { controller: canvasController, context: controllerContext, cancelDrag: () => canvasDrag?.cancel( 'command' ) } );
+		parentInput = window.LieveViewport.createInputAdapter( { viewport, controller: canvasController, drag: canvasDrag, commands: parentCommands, onOutline: updateSelectionOutline, onError: () => window.queueMicrotask( failCanvas ) } );
+		return parentInput.mount();
+	}
+	const viewport = window.LieveViewport?.create( {
+		canvas, app, styles: config.viewportStyles || [], styleTexts: config.viewportStyleTexts || {}, inlineCss: config.viewportInlineCss || '',
+		verifiedCss: true, initialWidth: config.breakpoints?.find( item => item.base )?.width,
+		onResize: resizeCanvasOutline, onReady: () => window.LieveEditorStartup?.ready(),
+		onError: parentOwnedCanvas ? () => window.queueMicrotask( failCanvas ) : () => window.LieveEditorStartup?.fail(),
+		beforeReveal: parentOwnedCanvas ? mountParentCanvas : null, onDestroy: parentOwnedCanvas ? disposeParentCanvas : null,
+	} ) || null;
 	function onEditorDocuments( type, listener, options ) {
-		[ ...new Set( [ document, canvas.ownerDocument || document ] ) ].forEach( doc => doc.addEventListener( type, listener, options ) );
+		const docs = parentOwnedCanvas ? [ document ] : [ ...new Set( [ document, canvas.ownerDocument || document ] ) ];
+		docs.forEach( doc => doc.addEventListener( type, listener, options ) );
 	}
 	function onWorkspaceReturn( listener ) { if ( viewport ) { viewport.onReturn( listener ); } else { window.addEventListener( 'focus', listener ); } }
 	const structure = document.getElementById( 'lieve-structure' );
@@ -1043,13 +1101,13 @@
 		buttons[ next ].click();
 	} );
 
-	canvas.addEventListener( 'click', ( event ) => {
+	if ( ! parentOwnedCanvas ) { canvas.addEventListener( 'click', ( event ) => {
 		if ( event.target === canvas ) {
 			// Selection is UI state, not a document change. Keep previews and their
 			// JavaScript runtime intact when clicking empty canvas.
 			selectElement( null );
 		}
-	} );
+	} ); }
 	canvas.addEventListener( 'submit', ( event ) => event.preventDefault(), true );
 
 	function handleEditorContextMenu( event ) {
@@ -1059,7 +1117,7 @@
 		event.preventDefault(); event.stopPropagation(); openContextMenu( target.dataset.id, point.x, point.y );
 	}
 	app.addEventListener( 'contextmenu', handleEditorContextMenu );
-	viewport?.document.addEventListener( 'contextmenu', handleEditorContextMenu );
+	if ( ! parentOwnedCanvas ) { viewport?.document.addEventListener( 'contextmenu', handleEditorContextMenu ); }
 	function handleEditorContextKey( event ) {
 		if ( event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.target.closest?.( 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .CodeMirror' ) ) { return; }
 		if ( event.key !== 'ContextMenu' && ! ( event.shiftKey && event.key === 'F10' ) ) { return; }
@@ -1069,7 +1127,7 @@
 		if ( tree && tree === structure ) { contextReturnFocus = tree.querySelector( '.lieve-tree-row[data-id="' + window.CSS.escape( target.dataset.id ) + '"]' ); }
 	}
 	app.addEventListener( 'keydown', handleEditorContextKey );
-	viewport?.document.addEventListener( 'keydown', handleEditorContextKey );
+	if ( ! parentOwnedCanvas ) { viewport?.document.addEventListener( 'keydown', handleEditorContextKey ); }
 	onEditorDocuments( 'pointerdown', ( event ) => { if ( contextMenu && ! contextMenu.contains( event.target ) ) { closeContextMenu(); } } );
 	onEditorDocuments( 'scroll', ( event ) => { if ( ! contextMenu?.contains( event.target ) ) { closeContextMenu(); } window.cancelAnimationFrame( selectionFrame ); selectionFrame = window.requestAnimationFrame( updateSelectionOutline ); }, true );
 	window.addEventListener( 'resize', () => { closeContextMenu(); updateSelectionOutline(); } );
@@ -1088,7 +1146,7 @@
 		if ( event.clientX < Math.max( bounds.left, viewport.left ) || event.clientX >= viewport.right || event.clientY < Math.max( bounds.top, viewport.top ) || event.clientY >= viewport.bottom ) { clearTreeDragMotion(); clearTreeDropPlaceholder(); }
 	} );
 
-	canvasDrag = window.LieveCanvasDrag?.create( {
+	if ( ! parentOwnedCanvas ) { canvasDrag = window.LieveCanvasDrag?.create( {
 		canvas, app, viewport, read: () => state.document.children, nestable: canNest,
 		label: id => { const node = findNode( state.document.children, id ); return node?.props.editorLabel || labels[ node?.type ] || 'Element'; },
 		icon: id => elementIcon( findNode( state.document.children, id )?.type || 'div' ),
@@ -1101,7 +1159,7 @@
 			// Clear the slot first: canvas finish must never execute a tree drop.
 			clearTreeDropPlaceholder(); applyTreeDrop();
 		},
-	} );
+	} ); }
 	viewport?.onZoomChange( () => canvasDrag?.invalidate() );
 
 	const recovery = window.LieveRecovery?.create( { app, config, read: snapshot, dirty: () => state.dirty, saving: () => state.saving, notify: showToast, restore: value => commit( () => restoreSnapshot( value ) ), onLayout: () => { viewport?.refresh(); updateSelectionOutline(); window.LieveCodePreview?.refresh( canvas ); } } ) || null;
@@ -1213,6 +1271,11 @@
 	} ) || null;
 	structureActions = window.LieveStructureActions?.create( { root: app.querySelector( '[data-structure-actions]' ), elements: config.elements || {}, read: () => state.document, flush: () => { richTextController?.flush(); codeFields?.flush(); treeRename?.finish( true ); }, canEdit: () => ! state.saving, paste: pasteAllContent, clear: clearAllContent, notice: showToast } ) || null;
 	state.savedSnapshot = snapshot();
+	if ( parentOwnedCanvas ) {
+		if ( ! viewport ) { failCanvas(); return; }
+		canvasController.canvasListingProjection(); canvasController.canvasExpandedProjection(); canvasController.canvasControls();
+		window.addEventListener( 'pagehide', suspendParentPreviews ); window.addEventListener( 'pageshow', resumeParentPreviews );
+	}
 	seedElementPreviews();
 	renderAll();
 	canvasInitializing = false;

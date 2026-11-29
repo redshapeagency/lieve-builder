@@ -56,3 +56,33 @@
 @media (max-width: 600px) { .lieve-code-editor-body { padding: 16px; } .lieve-code-editor-toolbar, .lieve-code-search { padding: 12px 16px; } .lieve-code-editor-toolbar-space { display: none; } }
 @media (max-height: 700px) { #lieve-builder-app .lieve-code-editor-modal .lieve-modal-dialog[role="dialog"] { overflow: auto; } .lieve-code-editor-body { flex: 1 0 280px; min-height: 280px; } }
 @media (prefers-reduced-motion: reduce) { .lieve-code-search input, .lieve-workspace .lieve-custom-code-block .lieve-code-inline.CodeMirror { transition: none !important; } }
+
+/* Separate staging preview: the opaque frame is a fully visible rectangle.
+ * Rounded dialog chrome never clips or overlays its native input surface. */
+#lieve-builder-app .lieve-isolated-code-dialog {
+	position: fixed; inset: 16px; box-sizing: border-box; margin: auto; padding: 0;
+	width: min(1180px, calc(100vw - 32px)); height: min(860px, calc(100dvh - 32px));
+	max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px);
+	border: 0; border-radius: 14px; background: var(--lm-surface); color: var(--lm-text);
+	box-shadow: 0 20px 70px rgba(0,0,0,.24); overflow: visible;
+}
+#lieve-builder-app .lieve-isolated-code-dialog[open] { display: flex; flex-direction: column; }
+.lieve-isolated-code-dialog::backdrop { background: rgba(15,18,25,.58); }
+.lieve-isolated-code-dialog > :is(header,footer) { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; gap: 16px; padding: 20px 24px; }
+.lieve-isolated-code-dialog > header { border-bottom: 1px solid var(--lm-border-soft); }
+.lieve-isolated-code-dialog h2 { margin: 0; font: 600 16px/1.4 var(--lm-font); }
+.lieve-isolated-code-dialog header p { margin: 4px 0 0; color: var(--lm-muted); font-size: 12px; overflow-wrap: anywhere; }
+.lieve-isolated-code-dialog > p { margin: 0; padding: 16px 24px; color: var(--lm-text-2); font-size: 12px; line-height: 1.65; }
+.lieve-isolated-code-stage { flex: 1 1 0; min-height: 0; margin: 0 24px; background: var(--lm-soft); }
+.lieve-isolated-code-stage > iframe { display: block; box-sizing: border-box; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; background: #fff; }
+.lieve-isolated-code-dialog footer p { margin: 0; color: var(--lm-text-2); font-size: 12px; }
+.lieve-isolated-code-dialog[data-preview-state="error"] footer p { color: var(--lv-danger,#b32d2e); }
+.lieve-isolated-code-dialog .lieve-button-secondary { flex-shrink: 0; }
+.lieve-isolated-code-entry { display: grid; gap: 8px; margin: 0 0 20px; }
+.lieve-isolated-code-entry .lieve-element-help { margin: 0; }
+@media (max-width: 600px) {
+	#lieve-builder-app .lieve-isolated-code-dialog { inset: 8px; width: calc(100vw - 16px); height: calc(100dvh - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+	.lieve-isolated-code-dialog > :is(header,footer) { padding: 16px; gap: 12px; }
+	.lieve-isolated-code-dialog > p { padding: 12px 16px; }
+	.lieve-isolated-code-stage { margin-inline: 16px; }
+}

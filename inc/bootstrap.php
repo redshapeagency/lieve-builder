@@ -1,6 +1,6 @@
 <?php
 /**
- * Explicit module loading in dependency order.
+ * Loads the theme modules in dependency order.
  *
  * @package LieveBuilder
  */
@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// Preserve initialization order: domain folders do not imply independent modules.
+// Keep these includes in order when moving modules between directories.
 require_once __DIR__ . '/core/setup.php';
 require_once __DIR__ . '/core/theme-updates.php';
 require_once __DIR__ . '/builder/elements.php';

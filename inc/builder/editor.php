@@ -302,7 +302,8 @@ function lieve_editor_assets( $hook_suffix ) {
 			'documentRevision'          => $is_template ? '' : $seo_snapshot['documentRevision'],
 			'layoutStorageKey'          => $layout_storage_key,
 			'postTitle'                 => html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, get_bloginfo( 'charset' ) ),
-			'customCode'                => array( 'phpEnabled' => (bool) lieve_theme_setting( 'execute_php' ) && lieve_custom_code_policy_allows_php(), 'canAuthor' => lieve_can_author_custom_code() ),
+			'customCode'                => array( 'phpEnabled' => (bool) lieve_theme_setting( 'execute_php' ) && lieve_custom_code_policy_allows_php(), 'canAuthor' => lieve_can_author_custom_code(), 'isolatedPreview' => lieve_isolated_code_preview_enabled(), 'passiveCanvas' => lieve_passive_code_canvas_enabled() ),
+			'canvasInput'               => array( 'parentOwned' => lieve_parent_owned_editor_enabled() ),
 			'seo'                       => $is_template ? null : $seo_snapshot['seo'],
 			'seoRevision'               => $is_template ? '' : $seo_snapshot['seoRevision'],
 			'headOverrides'             => $is_template ? null : $seo_snapshot['headOverrides'],
@@ -433,7 +434,12 @@ function lieve_render_editor_page() {
 			<h1>Lieve<span>Builder</span></h1>
 			<p class="lieve-editor-startup-status" role="status"><?php esc_html_e( 'Opening your workspace…', 'lieve-builder' ); ?></p>
 			<div class="lieve-editor-startup-progress" aria-hidden="true"></div>
-			<p class="lieve-editor-startup-error" role="alert"><?php esc_html_e( 'The workspace could not finish loading. Reload the editor to try again.', 'lieve-builder' ); ?></p>
+			<p class="lieve-editor-startup-error" role="alert">
+				<?php esc_html_e( 'The workspace could not finish loading. Reload the editor to try again.', 'lieve-builder' ); ?>
+				<?php if ( lieve_parent_owned_editor_enabled() ) : ?>
+					<br><?php esc_html_e( 'If loading still fails, a site administrator can enable LIEVE_LEGACY_EDITOR in wp-config.php before you reopen this document.', 'lieve-builder' ); ?>
+				<?php endif; ?>
+			</p>
 			<div class="lieve-editor-startup-actions">
 				<a class="lieve-button-primary" href="<?php echo esc_url( lieve_builder_url( $post_id ) ); ?>"><?php esc_html_e( 'Reload editor', 'lieve-builder' ); ?></a>
 				<a class="lieve-button-secondary" href="<?php echo esc_url( $exit_url ); ?>"<?php echo lieve_editor_exit_link_attributes(); ?>><?php echo esc_html( lieve_editor_exit_link_label() ); ?></a>

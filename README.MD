@@ -1,153 +1,131 @@
 # Lieve Builder
 
-[![Version 1.0.3](https://img.shields.io/badge/version-1.0.3-8044E3?style=flat-square)](#changelog)
+[![Version 1.0.4](https://img.shields.io/badge/version-1.0.4-8044E3?style=flat-square)](#changelog)
 [![WordPress 6.5+](https://img.shields.io/badge/WordPress-6.5%2B-21759B?style=flat-square&logo=wordpress&logoColor=white)](https://wordpress.org/)
 [![PHP 7.4+](https://img.shields.io/badge/PHP-7.4%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/)
 [![Original code license: GPL-2.0-or-later](https://img.shields.io/badge/Original_code-GPL--2.0--or--later-16C6C0?style=flat-square)](LICENSE.txt)
 [![By TheOneWP](https://img.shields.io/badge/by-TheOneWP-8044E3?style=flat-square)](https://www.theonewp.com)
 
-A lightweight WordPress theme by TheOneWP with an integrated visual builder for pages, templates and linked components.
+Lieve Builder is a WordPress theme by TheOneWP with a visual editor for pages, templates, and reusable components. Build responsive layouts with shared design libraries and WordPress content.
 
-[Quick start](#quick-start) · [Builder](#the-builder) · [Templates](#templates-and-components) · [Libraries](#global-libraries) · [Settings](#settings) · [Licensing](#release-scope-and-licensing)
+[Install](#quick-start) · [Builder](#the-builder) · [Templates](#templates-and-components) · [Updates and rollback](#github-updates) · [Changelog](#changelog)
 
 > [!IMPORTANT]
-> Use a test site and keep backups before activation or updates. Public distribution requires release acceptance checks.
+> Use a test site and keep a backup before activating or updating the theme. Public distribution requires release acceptance.
 
 ## Quick start
 
-1. Install the theme through **Appearance → Themes → Add New → Upload Theme**, then activate **Lieve Builder**.
-2. Create or edit a page and choose **Edit with Lieve**.
-3. Add elements, configure content and styles, then **Save**. Use **Preview** to test the complete page.
-4. Enable other content types in **LieveBuilder → Settings → Builder**. Only Pages is enabled by default; templates remain available independently.
+1. In WordPress, open **Appearance → Themes → Add New → Upload Theme** and install `lieve-builder.zip`.
+2. Activate **Lieve Builder**. Activation changes the site's presentation. Set up Header and Footer templates if your site uses them.
+3. Open a page, choose **Edit with Lieve**, and add your content. Use **Save** to persist changes and **Preview** to inspect the full page.
+4. Enable more content types in **LieveBuilder → Settings → Builder**. The editor is enabled for Pages by default. Templates are managed separately.
 
-Activation changes presentation. Builder headers/footers require matching templates or explicit assignments.
-
-**LieveBuilder → Overview** reopens recent builder content and links to libraries and configuration, respecting editing permissions.
+The theme requires **WordPress 6.5+** and **PHP 7.4+**. Release checks covered WordPress 6.5 with PHP 7.4 and 8.2, and WordPress 7.1.5 with PHP 8.2, 8.4, and 8.5. Browser automation covered Chromium, Firefox, and WebKit. Real Safari on desktop and iOS and touch behavior require separate confirmation.
 
 ## The builder
 
-- **Left panel:** Elements, Structure, SEO and Markup. Find and pin widgets, organize nested content, set page metadata and override page markup/head output.
-- **Canvas:** live content and style previews, configurable breakpoints and Fit/manual zoom. Both sidebars can be resized.
-- **Right panel:** Content, Style, Markup, Interact, Motion and Condition for the selected element.
+**LieveBuilder → Overview** links to recent work, shared libraries, and settings. In the editor, use **Elements** to find and pin widgets, **Structure** to rename and move them, and **SEO** or **Markup** for page-level settings. The Inspector organizes element controls under **Content**, **Style**, **Markup**, **Interact**, **Motion**, and **Condition**.
 
-Structure supports inline renaming, nested drag-and-drop and context menus. Copy/paste transfers elements, styles, classes or interactions; pasting classes adds assignments without duplicates.
+The default editor manages canvas selection, dragging, and keyboard focus from the builder workspace. Resize both sidebars, change the breakpoint, or adjust canvas zoom from the toolbar. Structure supports nested drag and drop, context menus, and copy and paste. Class pastes add assignments without duplicates.
 
-Authored elements start without decorative styling, apart from heading-size hierarchy. Define spacing, typography, backgrounds and layout yourself. WordPress and integrations may retain their own styles.
-
-Responsive values inherit from the selected base breakpoint: smaller contexts cascade downward and larger contexts upward. Blank fields show inherited values; clearing an override resumes inheritance.
+The editor supports up to **400 elements per document**. Start with the native heading hierarchy and set your own spacing, typography, and layout. WordPress and integrations can supply their own styles. Responsive values cascade from the selected base breakpoint. Clearing an override restores the inherited value.
 
 ## Templates and components
 
-### Templates
+Create templates from **LieveBuilder → Templates → Create New Template**. Types include Header, Footer, Single, Section, Component, Pop Up, Archive, Search Results, and Error Page. New templates and duplicates start inactive. Activate them when you are ready, including empty templates. Include rules match if any rule applies. A matching Exclude takes precedence. Sections can use a WordPress hook and priority.
 
-Open **LieveBuilder → Templates → Create New Template**. Types: Header, Footer, Single, Section, Component, Pop Up, Archive, Search Results and Error Page.
+Set conditions from the template list or the editor. In the editor, **Done** applies the dialog fields and **Save** persists them. Pages can assign Header and Footer templates directly.
 
-New templates and duplicates start inactive. Activate them explicitly, including empty templates. Include conditions match with OR logic; a matching Exclude rule wins. Sections also support a hook name and priority. Components use linked instances rather than automatic placement.
+Pop Ups have their own Style, Behavior, and Motion settings. The close button starts disabled. An automatic Pop Up needs matching conditions. A Pop Up set to **On interaction** opens through an Interact action. Enable Pop Ups in theme settings first.
 
-Manage conditions from the library or editor. In the editor, **Done** applies the dialog draft to the document; **Save** persists it. Closing discards unapplied edits. Pages can also assign Header and Footer templates explicitly.
-
-Pop Ups have responsive Style, Behavior and Motion settings. Their close button starts off; when enabled, it is a plain X until styled. **Automatic** opening requires matching conditions. **On interaction** starts hidden and can be targeted by Interact; with no conditions, it is available site-wide. The global Enable Pop Ups setting must be on.
-
-### Linked components
-
-1. Right-click an element or container, choose **Create linked component…**, then save the page.
-2. Choose **Edit shared model** for dedicated model editing in the same builder.
-3. On the model's single root, expose supported content properties. Add named Slot containers for instance-specific content.
-4. Insert linked instances through the Library or Component widget. Pages edit exposed properties and slot contents, not model internals.
-
-Saving a published model updates instances, preserving overrides. **Reset to model** restores a property; **Use model content** restores a slot. Empty overrides stay empty. Missing or inactive models render nothing but preserve instance data.
-
-Code and repeater definitions remain model-owned. Internal IDs are instance-scoped; use reusable class/data selectors in custom JavaScript. Expansion has cycle, depth and node limits.
+For repeated layouts, right-click a container and choose **Create linked component…**. Save the page, then use **Edit shared model** to expose fields and add named slots. An instance can override exposed values and slot content. **Reset to model** and **Use model content** restore defaults. Saving the shared model updates linked instances and preserves their overrides. Missing or inactive models preserve instance data.
 
 ## Global libraries
 
-Responsive, Variables, Colors and Classes share saved definitions between backend managers and editor dialogs.
-
-| Manager | Purpose |
+| Library | What it manages |
 | --- | --- |
-| Responsive | Named breakpoints, viewport icons, base selection, defaults and removed-breakpoint recovery. Saved rows sort by descending width. |
-| Variables | Categorized CSS variables, responsive overrides and linked scales. |
-| Colors | Palettes, light/dark values, linked variants, scales and contrast checks. |
-| Classes | Reusable CSS declarations, responsive/state rules and shared visual editing. |
-| Fonts | Local Google Fonts installation and custom WOFF2, WOFF, TTF or OTF uploads. |
+| Responsive | Named breakpoints, viewport icons, and the base breakpoint |
+| Variables | CSS variables, categories, responsive overrides, and linked scales |
+| Colors | Palettes, light and dark values, variants, and contrast comparisons |
+| Classes | Shared CSS, including responsive and state styles |
+| Fonts | Local Google Fonts and custom WOFF2, WOFF, TTF, or OTF files |
 
-Variables, Colors and Classes include conditions, ordering, duplication, import/export and recoverable Trash. Save publishes the draft. Cancel restores the manager's starting state; the Classes dialog preserves shared edits already pending when opened. Export a backup before permanent deletion or Replace import. Font installation saves immediately; font metadata uses Save/Cancel separately. Contrast checks compare color definitions, not whole-page accessibility.
+Variables, Colors, and Classes have conditions, ordering, import and export, and recoverable Trash. Save changes in each manager. Export a backup before permanently deleting entries or replacing a library.
 
-Assign a global class in an element's **Markup** tab. Click its chip or heading name to edit shared styles; click again or choose **Element styles** to return. Visual controls and class CSS stay synchronized. Saving shared CSS affects all matching instances.
+Assign classes in an element's **Markup** tab. Select an assigned class to edit its shared styles. Select **Element styles** to return to the current element. Visual class settings and CSS stay in sync.
 
-## Queries, listings and dynamic data
+## Queries, listings, and dynamic data
 
-**LieveBuilder → Query Builder** saves queries for posts/products, terms, authors, comments or the current WordPress query. Configure source, filters and sorting; inspect draft results in Preview. Native properties and custom meta keys are separate: use **Post ID** for a post's ID, not a custom field named `ID`. Manual meta keys are supported.
+Use **LieveBuilder → Query Builder** to save and preview queries for posts, products, terms, authors, comments, or the current WordPress query. Use **Post ID** to filter a post's native ID. For custom fields, choose an available meta key or enter one manually.
 
-Enable **Content → Listing Builder** on a supported layout container and select a saved query. Its children define one repeated result. Bind child fields through the dynamic-data picker, then choose a responsive grid or slider. Grids support previous/next links or progressive Load more; enable query totals for exact final-page detection.
+Enable **Listing Builder** on a supported container and choose a saved query. Its children are the layout for one result. Bind supported fields, such as an element's Heading, to dynamic values. A listing can display a responsive grid or slider. Grid pagination and **Load more** use query totals for exact final-page detection.
 
-References such as `{{lieve:post.title}}` resolve in the page or listing context, using an empty value or configured fallback when unavailable. Sources depend on WordPress, plugins and adapters. TheOneWP requires an explicit adapter; provider schemas vary.
+Simple Tabs rows hold static text. Dynamic Data sources depend on the installed integrations and their adapters.
 
 ## Settings
 
-Open **LieveBuilder → Settings**:
+Open **LieveBuilder → Settings**.
 
 | Tab | Configuration |
 | --- | --- |
-| General | Native content widths and Pop Up defaults. |
-| Builder | Enabled content types and the editor's WordPress return link. |
-| Appearance | Interface accents and color reset; authored content colors are separate. |
-| Markup | Element identifiers, default/custom classes and Body/Main IDs. |
-| Head | Allow or suppress existing head tags, with explicit discovery scans. |
-| Performance | CSS loading method and font preloading. |
-| System | Trusted PHP execution, GitHub updates, installation details and Site Health. |
+| General | Native content widths and Pop Up defaults |
+| Builder | Enabled content types and the editor's WordPress return link |
+| Appearance | Interface accent colors |
+| Markup | Default classes, identifiers, and Body or Main IDs |
+| Head | Controls for tags from WordPress and integrations |
+| Performance | CSS loading and font preloading |
+| System | PHP execution, update checks, installation details, and Site Health |
 
-Save Settings applies all tabs without reloading. Cancel restores the saved configuration. Resets change the draft until saved.
-
-**CSS loading** defaults to Internal CSS (`<style>` tags). Inline uses base `style` attributes, but states, breakpoints and global rules still need stylesheets. External Files uses reusable generated CSS and falls back to Internal CSS if storage is unavailable. Font preloading applies to up to two selected local faces.
-
-**Markup** supports global defaults and per-page/per-element overrides. Automatic identifiers use `lieve-{number}` and `lieve-data-{number}`. Optional identifiers can be disabled; minimal functional hooks may remain for styles or interactions. Changing IDs or suppressing head assets can break selectors, links or plugins. Dependencies are not repaired automatically.
+**Save Settings** applies changes across tabs. **Cancel** restores saved values. Internal CSS is the default. Inline mode writes base declarations to element style attributes and uses stylesheets for rules such as breakpoints and states. External Files falls back to Internal CSS if storage is unavailable. Preload up to two local font faces.
 
 ## Custom Code and integrations
 
-Custom Code separates HTML/PHP, CSS and JavaScript, with syntax highlighting and an expanded editor. Raw HTML has no automatic wrapper; enable one explicitly for builder styling. Dynamic-data substitution is opt-in.
+Custom Code provides separate fields for HTML/PHP, CSS, and JavaScript. The default canvas shows sanitized HTML and supported CSS. Authored JavaScript and PHP stay inactive there. An authorized user can choose **Isolated preview** to run the widget's JavaScript in a separate frame. Test page-wide styles and visitor interactions on the published page.
 
-PHP execution is off in **Settings → System**. It requires code-administrator permissions, host approval and authorized saving of the exact code. **PHP is not sandboxed and has full server access.** The separate, default-off Live PHP preview may execute repeatedly. Suppress PHP errors hides rendered diagnostics, not permission or validation errors.
+PHP execution on the public site starts disabled in **Settings → System**. It requires the appropriate administrator permissions, host policy, and an authorized save of the code. **PHP has full server access.** Full-page draft Preview keeps authored PHP disabled. Call-function interactions accept registered functions and JSON arguments.
 
-JavaScript previews are isolated; full-page draft Preview never executes PHP. Test visitor interactions in the frontend context. Call-function interactions accept only explicitly registered site functions with JSON arguments, not arbitrary code.
+WooCommerce widgets require WooCommerce and the expected page context. Configure WordPress email delivery for the contact form. Uploads, CAPTCHA, CRM, submissions storage, and payments need an integration.
 
-WooCommerce requires its plugin and correct page context. Other integrations may require configuration or plugins. The contact form emails the administrator; configure reliable mail. Uploads, CAPTCHA, CRM, submissions storage and payments need integrations. Catalogue coverage does not imply builder parity or import compatibility.
+## Save and recovery
 
-## Saving, preview and recovery
+**Cmd/Ctrl+S** saves the active page or manager. Shared libraries save separately. A pending shared class edit saves before the page. Private Recovery copies and WordPress Revisions provide additional recovery options. Session History supports Undo and Redo.
 
-**Cmd/Ctrl+S** saves the active page or manager. Global libraries save separately; pending inline class edits save before the page, not as one transaction. A page-save failure does not undo a successful class save.
-
-Conflicts and failed requests retain the draft. Preserve desired changes before reloading a newer saved version. Undo/Redo is bounded session history, not a backup. Private server recovery copies and WordPress Revisions provide additional recovery; server copies require an authenticated connection and cannot guarantee offline edits.
-
-Full-page draft previews are account-private, expire after 15 minutes and do not publish changes. Save shared libraries separately before previewing them. SEO's **Output page metadata** starts off; Lieve defers output to recognized active SEO plugins by default. Rendering conditions are not access control.
+Full-page draft previews are account-private and expire after 15 minutes. SEO metadata output starts disabled. Lieve defers to supported active SEO plugins by default.
 
 ## Static Delivery beta
 
-**LieveBuilder → Static Delivery** captures eligible public builder pages as same-site HTML snapshots. CSS and JavaScript keep their original URLs; this is not a standalone export.
-
-1. Enable Static mode for an eligible page and generate its snapshot.
-2. Ask your host to install and test the generated Nginx or Apache 2.4 rules. The theme does not edit server configuration.
-3. Enable delivery and run **Verify Server**. A ready snapshot alone does not prove PHP-free delivery.
-
-Support is limited to single-site root installations with standard local `wp-content` and same-origin ASCII pretty permalinks ending in `/`. Only eligible anonymous GET/HEAD requests without query strings, cookies or authorization use snapshots. Forms, commerce system pages and unsupported dynamic output remain dynamic.
-
-Changes invalidate snapshots; regeneration uses WP-Cron. Configure real scheduled cron when most requests bypass PHP, coordinate external caches and verify delivery on the actual host.
+Static Delivery creates same-site snapshots for eligible anonymous requests. Generate a snapshot, have your host install the provided Nginx or Apache rules, then run **Verify Server**. The theme uses WP-Cron for regeneration. Dynamic requests, commerce pages, and unsupported output continue through WordPress.
 
 ## GitHub updates
 
-While Lieve or its child theme is active, WordPress checks stable releases from [redshapeagency/lieve-builder](https://github.com/redshapeagency/lieve-builder). **Settings → System → Check for updates** refreshes detection without installing.
+Use **LieveBuilder → Settings → System → Check for updates** while Lieve or its child theme is active. The updater verifies GitHub's SHA-256 digest, the theme identity, the version, the ZIP layout, and the WordPress and PHP requirements. Each release uses one installable asset named `lieve-builder.zip`, with the root directory `lieve-builder/`. Use that asset for manual installation. Very old updaters that expect a versioned asset need a one-time manual update.
 
-Releases attach only `lieve-builder.zip`, with root `lieve-builder/`. GitHub's SHA-256 digest is mandatory; missing/invalid digests block installation. Version and WordPress/PHP requirements are verified. Source archives and prereleases are excluded. **Legacy updaters require one manual theme update to migrate.** Back up first; theme-file customizations are replaced. Release acceptance remains required.
+### Use the legacy editor
+
+Save the page or confirm that Recovery has a copy. A site administrator can add this line to `wp-config.php`, before it loads `wp-settings.php`, and reopen the editor.
+
+```php
+define( 'LIEVE_LEGACY_EDITOR', true );
+```
+
+Both editors use the same saved documents and recovery copies. Remove the opt-out to return to the default. A boolean `false` in any of the former `LIEVE_EXPERIMENTAL_*` editor flags also selects legacy. Check those flags when switching back. On hosts with persistent PHP opcode caching, follow the host's procedure for reloading PHP configuration.
+
+For a theme rollback, back up your files and database, then install the previous official ZIP through WordPress. Verify a representative page, its editor, and its Recovery state before resuming work.
 
 ## Release scope and licensing
 
-Test browsers/devices, checkout, integrations and production-host delivery before release. Automated checks do not certify readiness. Motion uses bundled Anime.js for timelines, scroll-linked playback and Interact controls, preserving saved identifiers and easings.
-
-Development tooling is excluded from the installable theme. Public packaging requires explicit release acceptance.
-
-Lieve's original code is licensed under [GPLv2 or later](LICENSE.txt). Anime.js is MIT-licensed; its [notice](assets/vendor/animejs/NOTICE.md) and [license](assets/vendor/animejs/LICENSE.md) are included. GSAP is not bundled; custom JavaScript calling its API must be rewritten.
+Lieve Builder is licensed under [GPLv2 or later](LICENSE.txt). Motion uses Anime.js under the MIT license. The [notice](assets/vendor/animejs/NOTICE.md) and [license](assets/vendor/animejs/LICENSE.md) are included. Test integrations and hosting-specific features on your target environment.
 
 ## Changelog
+
+### 1.0.4
+
+- Updated: Made the parent-owned editor the default, including canvas selection, drag and drop, keyboard controls, and verified stylesheet loading.
+- Updated: Made the Custom Code canvas passive. Authorized users can run widget JavaScript in an explicitly opened, isolated preview.
+- Updated: Added a server-side opt-out to reopen the legacy editor with the same saved documents and recovery copies.
+- Fixed: Preserved clicks on current canvas controls when another preview finishes loading after Undo.
+- Fixed: Kept Offcanvas Close reachable by mouse when another widget follows the open panel.
+- Fixed: Improved label contrast on Save and selected tabs in the editor.
 
 ### 1.0.3
 

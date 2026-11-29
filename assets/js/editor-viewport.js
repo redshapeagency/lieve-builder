@@ -33,10 +33,10 @@
 			return canInlineCss( css ) ? css : null;
 		} catch ( error ) { return null; } // Unloaded or cross-origin sheets use the normal link fallback.
 	}
-	/* Explicit CSS proof for a trusted caller's configured sources.
-	 * Only a trusted adapter supplies this immutable URL allowlist, never canvas HTML.
-	 * HTTP proof + isolated sandbox parsing precede child application; inline CSS is
-	 * inspected in the sandbox only. No child load/error callback is involved. */
+	/*
+	 * The editor supplies the allowed stylesheet URLs. Verify the responses and
+	 * parse CSS in the sandbox before applying it to the canvas.
+	 */
 	function createCssReadiness( { document: target, styles = [], timeoutMs = 8000 } ) {
 		let doc = target, authorized = Object.freeze( [ ...styles ] ), active = null, destroyed = false, generation = 0;
 		target = null; styles = null; // The service's document reference is explicitly released by destroy.
@@ -239,7 +239,7 @@
 			},
 		} );
 	}
-	function create( { canvas, app, styles = [], styleTexts = {}, inlineCss = '', verifiedCss = false, initialWidth = 1279, onResize = () => {}, onReady = () => {}, onError = () => {} } ) {
+	function create( { canvas, app, styles = [], styleTexts = {}, inlineCss = '', verifiedCss = false, initialWidth = 1279, onResize = () => {}, onReady = () => {}, onError = () => {}, beforeReveal = null, onDestroy = null } ) {
 		const stage = canvas.closest( '.lieve-stage-scroll' );
 		const zoomSelect = app.querySelector( '[data-editor-zoom]' ); const zoomListeners = new Set();
 		let stylesReady = false; let contentReady = false; let revealed = false;
@@ -250,6 +250,13 @@
 		const frame = document.createElement( 'iframe' ); frame.className = 'lieve-viewport-frame';
 		frame.title = 'Responsive composition viewport';
 		frame.setAttribute( 'sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox' );
+		if ( beforeReveal ) {
+			// Structure can scroll the selected node into view. Keep that scroll
+			// on the document and stage so the projection and input stay aligned.
+			host.style.overflow = 'clip';
+			frame.tabIndex = -1;
+			frame.style.pointerEvents = 'none';
+		}
 		canvas.replaceWith( host ); host.appendChild( frame );
 		const doc = frame.contentDocument;
 		doc.open(); doc.write( '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>' ); doc.close();
@@ -266,21 +273,19 @@
 		syncAppearance();
 		const appearance = typeof MutationObserver !== 'undefined' ? new MutationObserver( syncAppearance ) : null;
 		appearance?.observe( app, { attributes: true, attributeFilter: [ 'data-color-mode' ] } );
-		// The ordinary builder opts into source/parse/application proof. Legacy callers
-		// retain their old barrier; the experimental fixture owns its separate proof.
+		// The builder verifies each stylesheet. Older callers wait for link completion.
 		const loaded = ( verifiedCss ? [] : styles ).map( url => {
 			const css = Object.prototype.hasOwnProperty.call( styleTexts, url ) ? styleTexts[ url ] : loadedCss( url );
 			if ( typeof css === 'string' && canInlineCss( css ) ) { const inline = doc.createElement( 'style' ); inline.textContent = css; doc.head.appendChild( inline ); return null; }
 			return new Promise( resolve => {
-			const link = doc.createElement( 'link' ); link.rel = 'stylesheet'; link.href = url;
-			link.onload = resolve; link.onerror = resolve; doc.head.appendChild( link );
+				const link = doc.createElement( 'link' ); link.rel = 'stylesheet'; link.href = url;
+				link.onload = resolve; link.onerror = resolve; doc.head.appendChild( link );
 			} );
 		} ).filter( Boolean );
 		if ( ! verifiedCss && inlineCss ) { const inline = doc.createElement( 'style' ); inline.textContent = inlineCss; doc.head.appendChild( inline ); }
 		if ( loaded.length ) { Promise.all( loaded ).then( () => { if ( ! destroyed ) { stylesReady = true; reveal(); } } ); }
 		else { stylesReady = ! verifiedCss; }
-		// Moving focus between the inspector and the frame is not returning to
-		// the editor. Refresh global settings only after a real window/tab absence.
+		// Refresh global settings when the user returns to the editor tab or window.
 		const returnListeners = new Set(); let wasAway = false;
 		const away = () => { let timer; timer = window.setTimeout( () => { returnTimers.delete( timer ); if ( ! destroyed && ( document.visibilityState === 'hidden' || ! document.hasFocus() ) ) { wasAway = true; } }, 0 ); if ( timer != null ) { returnTimers.add( timer ); } };
 		const returned = () => { if ( ! destroyed && ! suspended && wasAway && document.visibilityState !== 'hidden' && document.hasFocus() ) { wasAway = false; returnListeners.forEach( listener => listener() ); } };
@@ -313,7 +318,7 @@
 			return dx !== initialX || dy !== initialY;
 		}
 		scrollers.set( doc, scroll );
-		listen( doc, 'wheel', event => { if ( event.cancelable !== false && scroll( event, event.target ) ) { event.preventDefault(); } }, { passive: false } );
+		if ( ! beforeReveal ) { listen( doc, 'wheel', event => { if ( event.cancelable !== false && scroll( event, event.target ) ) { event.preventDefault(); } }, { passive: false } ); }
 		function layout() {
 			if ( destroyed || suspended ) { return; }
 			const padding = window.getComputedStyle( stage );
@@ -339,7 +344,13 @@
 		function reveal() {
 			if ( destroyed || suspended || failureCode || revealed || ! stylesReady || ! contentReady ) { return; }
 			// A single first paint: final scale, styled document and enhanced zoom.
-			layout(); revealed = true; frame.classList.add( 'is-ready' );
+			layout();
+			if ( beforeReveal ) {
+				try { if ( beforeReveal() !== true ) { fail( { code: 'CANVAS_INPUT_UNAVAILABLE' } ); return; } }
+				catch ( failure ) { fail( { code: 'CANVAS_INPUT_UNAVAILABLE' } ); return; }
+			}
+			if ( destroyed || failureCode ) { return; }
+			revealed = true; frame.classList.add( 'is-ready' );
 			stage.removeAttribute( 'data-viewport-pending' ); stage.setAttribute( 'aria-busy', 'false' );
 			zoomSelect?.closest( '.lieve-editor-zoom-control' )?.removeAttribute( 'data-viewport-pending' );
 			onReady();
@@ -378,6 +389,7 @@
 			listeners.splice( 0 ).forEach( remove => remove() ); returnTimers.forEach( timer => window.clearTimeout( timer ) ); returnTimers.clear();
 			observer?.disconnect(); appearance?.disconnect(); ownership?.disconnect(); scrollers.delete( doc );
 			returnListeners.clear(); zoomListeners.clear(); onReady = onError = onResize = () => {};
+			const release = onDestroy; onDestroy = beforeReveal = null; release?.();
 		}
 		// Only the verified ordinary path owns this coordination. An outer iframe
 		// event is a currentness check, never CSS readiness or permission to execute.
@@ -385,6 +397,7 @@
 		if ( verifiedCss ) {
 			ownership?.observe( stage, { childList: true, subtree: true, attributes: true, attributeFilter: [ 'sandbox' ] } );
 			if ( stage.parentElement ) { ownership?.observe( stage.parentElement, { childList: true } ); }
+			if ( beforeReveal && app.parentElement ) { ownership?.observe( app.parentElement, { childList: true } ); }
 			listen( frame, 'load', () => { if ( ! current() ) { fail( { code: 'CANVAS_UNAVAILABLE' } ); destroy(); } } );
 			listen( window, 'pagehide', event => {
 				if ( ! event.persisted ) { destroy(); return; }
@@ -454,12 +467,12 @@
 		}
 		function sync() {
 			if ( ! active() ) { return; } const start = performance.now(), entries = controls.list().sort( ( left, right ) => {
-				// Registration follows asynchronous adoption. Keyboard presentation follows
-				// the actual verified composition; position never grants command authority.
+				// Present keyboard controls in canvas order as their previews arrive.
 				const position = left.element.compareDocumentPosition( right.element );
 				return position & 4 ? -1 : position & 2 ? 1 : 0;
 			} ), keep = new Set( entries.map( entry => entry.ticket ) ), ordered = new Map();
-			pending = null;
+			// A preview elsewhere in the canvas may arrive between press and click.
+			if ( pending && ! entries.some( entry => entry.ticket === pending.ticket && ! entry.disabled ) ) { pending = null; }
 			for ( const [ ticket, button ] of buttons ) { if ( ! keep.has( ticket ) ) { const focused = document.activeElement === button; button.remove(); buttons.delete( ticket ); if ( focused ) { focus(); } } }
 			for ( const entry of entries ) {
 				let button = buttons.get( entry.ticket );

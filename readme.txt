@@ -2,7 +2,7 @@
 Contributors: lieve-builder
 Requires at least: 6.5
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -10,69 +10,54 @@ WordPress theme by TheOneWP with an integrated visual builder for pages, templat
 
 == Description ==
 
-Lieve Builder provides a visual canvas, nested Structure and responsive inspector. Elements start unstyled; WordPress and integration content may retain styles.
+Build WordPress pages, templates, and reusable components with the visual editor by TheOneWP. Arrange widgets in Structure, style them at responsive breakpoints, and use shared classes, color palettes, variables, and locally hosted fonts.
 
-Main features:
+* Assign templates with display conditions and reuse linked component models with exposed fields and slots.
+* Build listings from saved queries and bind supported fields to WordPress data.
+* Configure element interactions, Motion timelines, page SEO, and markup.
+* Review changes with private previews, Recovery copies, and WordPress Revisions.
 
-* Operational Overview with recent builder content, library links and current configuration.
-* Responsive styling, configurable breakpoints, states and reusable CSS classes.
-* Variables, light/dark color palettes, linked scales and locally hosted fonts.
-* Conditional templates, Pop Ups and linked components with exposed properties and named slots.
-* Saved queries, dynamic fields and grid/slider listings, including grid pagination and Load more.
-* Element interactions, Motion timelines and server-side rendering conditions.
-* Page SEO, head-output controls and global/page/element markup overrides.
-* Custom Code with HTML/PHP, CSS and JavaScript editors.
-* Private draft previews, recovery copies and WordPress Revisions.
-* Optional Static Delivery snapshots with verified server routing.
+The editor supports up to 400 elements per document. Simple Tabs rows hold static text. Lieve Builder requires WordPress 6.5 and PHP 7.4. Release testing also covered newer PHP versions through 8.5 and the Chromium, Firefox, and WebKit engines. Real Safari and touch behavior need separate confirmation.
 
-Use a test site and keep backups. Public distribution requires release acceptance checks.
-
-See README.MD for usage, defaults and limitations.
+Use a test site and keep backups. Public distribution requires release acceptance.
 
 == Installation ==
 
-1. Upload the theme ZIP through Appearance > Themes > Add New > Upload Theme.
-2. Activate Lieve Builder.
-3. Create or edit a page and choose Edit with Lieve.
-4. Add content, Save and use Preview to verify the page.
-
-Only Pages is enabled by default. Enable other content types in LieveBuilder > Settings > Builder. Templates remain available independently. Theme activation changes the site's presentation.
+1. In Appearance > Themes > Add New > Upload Theme, install lieve-builder.zip and activate Lieve Builder.
+2. Open a page, choose Edit with Lieve, then add content and Save.
+3. Use Preview to inspect the full page. Configure other content types in LieveBuilder > Settings > Builder.
 
 == Frequently Asked Questions ==
 
-= Where are templates and shared libraries? =
+= What does Custom Code run in the editor? =
 
-Use the LieveBuilder menu for Templates, Responsive, Variables, Colors, Classes, Fonts, Static Delivery, Query Builder and Settings. New templates start inactive. Component models use a dedicated mode of the same builder.
+The default canvas shows sanitized HTML and supported CSS. Authored PHP and JavaScript stay inactive in the canvas. Authorized users can run widget JavaScript in Isolated preview. Public PHP execution starts disabled in Settings > System and requires approved code. PHP has full server access.
 
-= Does saving a page save every global library? =
+= How do I use the legacy editor? =
 
-No. Managers save independently. Pending inline class edits save before the page; these are not one transaction. Cmd/Ctrl+S saves the active page or manager. Closing a manager discards its unapplied dialog draft.
+Save or check Recovery before leaving the editor. A site administrator can set LIEVE_LEGACY_EDITOR to the boolean true in wp-config.php and reopen the editor. Both modes share saved documents and recovery copies. See README.MD for earlier flag behavior and host caching.
 
-= Is PHP enabled by default? =
+= How do I update or roll back? =
 
-No. Settings > System controls execution, with code-administrator permissions and a separate Live PHP preview switch. PHP has full server access and is not sandboxed. Full-page draft previews never execute PHP.
+Use LieveBuilder > Settings > System > Check for updates. WordPress verifies the release SHA-256 digest. Very old updaters need a one-time manual update. For a full rollback, make a backup, install the previous official ZIP, and check your page and Recovery state.
 
-= Do integrations require plugins? =
+= Does Static Delivery require host configuration? =
 
-WooCommerce elements require WooCommerce. Other providers depend on their integrations. The contact form emails the WordPress administrator; uploads, CAPTCHA, CRM actions, submissions storage and payments require an integration.
-
-= Does Static Delivery bypass PHP immediately? =
-
-No. Your host must install the supplied Nginx/Apache rules and Verify Server must pass. Only eligible anonymous requests use snapshots; unsupported dynamic output remains on WordPress. This is not an offline export.
-
-= Is SEO output enabled automatically? =
-
-No. Output page metadata starts off. Lieve defers output to recognized active SEO plugins by default. Rendering conditions are not access control.
-
-= How do GitHub updates work? =
-
-Releases provide only lieve-builder.zip, verified with GitHub's SHA-256 digest. Legacy updaters need one manual installation to migrate. Settings > System checks updates while Lieve or its child is active. Back up first.
+Yes. Have your host install the site-specific server rules, generate a snapshot, and run Verify Server. Only eligible anonymous requests can use snapshots.
 
 == License and Third-Party Assets ==
 
-Lieve's original code is GPLv2 or later; see LICENSE.txt. Motion uses locally bundled Anime.js under MIT; see assets/vendor/animejs/NOTICE.md and LICENSE.md in that directory. No GSAP runtime assets are bundled.
+Lieve Builder uses GPLv2 or later. Motion bundles Anime.js under MIT. See LICENSE.txt and assets/vendor/animejs/NOTICE.md.
 
 == Changelog ==
+
+= 1.0.4 =
+* Updated: Made the parent-owned editor the default, including canvas selection, drag and drop, keyboard controls, and verified stylesheet loading.
+* Updated: Made the Custom Code canvas passive. Authorized users can run widget JavaScript in an explicitly opened, isolated preview.
+* Updated: Added a server-side opt-out to reopen the legacy editor with the same saved documents and recovery copies.
+* Fixed: Preserved clicks on current canvas controls when another preview finishes loading after Undo.
+* Fixed: Kept Offcanvas Close reachable by mouse when another widget follows the open panel.
+* Fixed: Improved label contrast on Save and selected tabs in the editor.
 
 = 1.0.3 =
 * New: Branded builder startup screen with light/dark modes, reduced-motion support, loading recovery and a 900 ms minimum display time.

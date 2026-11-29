@@ -621,6 +621,7 @@
 		// control set from the canonical model; only the panel body remains opaque.
 		const doc = visual.ownerDocument, opener = doc.createElement( 'button' ), dialog = doc.createElement( 'dialog' ), closer = doc.createElement( 'button' );
 		opener.type = closer.type = 'button'; opener.textContent = label; closer.textContent = oldClose.textContent;
+		dialog.classList.add( 'lieve-offcanvas-preview-dialog' );
 		dialog.id = id; opener.setAttribute( 'data-lieve-open', id ); closer.setAttribute( 'data-lieve-dialog-close', '' );
 		dialog.appendChild( closer ); Array.from( oldDialog.childNodes ).forEach( child => { if ( child !== oldClose ) { dialog.appendChild( child ); } } );
 		oldOpen.replaceWith( opener ); oldDialog.replaceWith( dialog );
@@ -872,7 +873,7 @@
 			return { root: root || visual, node: target };
 		};
 
-		wrapper.addEventListener( 'click', ( event ) => {
+		if ( ! lieveContext.parentOwnedCanvas ) { wrapper.addEventListener( 'click', ( event ) => {
 			event.preventDefault();
 			event.stopPropagation();
 			if ( event.target.closest( '[data-lieve-listing-controls]' ) ) { return; }
@@ -880,7 +881,7 @@
 			handlePreviewInteraction( event );
 			selectElement( eventTarget( event ).node.id );
 			if ( lieveContext.selectedListingPosition ) { updateSelectionOutline(); }
-		} );
+		} ); }
 
 		return wrapper;
 	}
@@ -988,8 +989,9 @@
 		const portalBinding = Object.freeze( { id: node.id, node, model: previewModel, root: visual, live: livePortalOwner, current: () => livePortalOwner() && canvasIdentity().active( visual ) } );
 		const old = lieveContext.previewJobs.get( node.id );
 		if ( old && old.key !== key ) { old.controller.abort(); window.clearTimeout( old.timer ); }
-		let phpRecord = lieveContext.executeCodePreview( node ) ? lieveContext.phpPreviewSources.get( node.id ) : null;
-		if ( lieveContext.executeCodePreview( node ) && ( ! phpRecord || phpRecord.source !== lieveContext.codeSource( node ) ) ) { phpRecord = { source: lieveContext.codeSource( node ), consumed: false }; lieveContext.phpPreviewSources.set( node.id, phpRecord ); }
+		const passiveCode = lieveContext.config.customCode?.passiveCanvas === true;
+		let phpRecord = ! passiveCode && lieveContext.executeCodePreview( node ) ? lieveContext.phpPreviewSources.get( node.id ) : null;
+		if ( ! passiveCode && lieveContext.executeCodePreview( node ) && ( ! phpRecord || phpRecord.source !== lieveContext.codeSource( node ) ) ) { phpRecord = { source: lieveContext.codeSource( node ), consumed: false }; lieveContext.phpPreviewSources.set( node.id, phpRecord ); }
 		const isCurrent = () => { const current = lieveContext.findNode( lieveContext.state.document.children, node.id ); return current && previewKey( current ) === key; };
 		function display( html, exact = true ) {
 			window.LieveListings?.destroy( visual );
@@ -1030,7 +1032,7 @@
 		// Never display stripped PHP branches or raw CSS as if it were the result.
 		if ( node.type === 'html' && /<\?(?:php\b|=)/i.test( node.props?.content || '' ) && ! phpRecord ) {
 			const available = lieveContext.config.customCode?.phpEnabled && lieveContext.config.customCode?.canAuthor;
-			display( '<div data-editor-ui class="lieve-code-preview-notice"><strong>PHP preview is off</strong><span>' + ( available ? 'Enable Live PHP preview in Content to keep this widget up to date.' : 'PHP execution is disabled or requires an authorized code administrator.' ) + '</span><small>Editor preview only · no server code has been executed</small></div>' );
+			display( '<div data-editor-ui class="lieve-code-preview-notice"><strong>PHP preview is off</strong><span>' + ( passiveCode ? 'PHP is not executed in the passive canvas or isolated browser preview. Check server output on the authorized public site.' : available ? 'Enable Live PHP preview in Content to keep this widget up to date.' : 'PHP execution is disabled or requires an authorized code administrator.' ) + '</span><small>Editor preview only · no server code has been executed</small></div>' );
 			return;
 		}
 		if ( phpRecord && typeof phpRecord.html === 'string' ) { display( phpRecord.html ); return; }
