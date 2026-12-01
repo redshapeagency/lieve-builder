@@ -1,5 +1,4 @@
 /* Editor-only metadata panel. Reuse Lieve controls, tokens and interaction rhythm. */
-.lieve-workspace #lieve-left-panel > .lieve-workspace-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: stretch; min-width: 0; padding: 0; gap: 4px; }
 .lieve-workspace #lieve-left-panel > .lieve-workspace-tabs [data-panel-tab] { padding-inline: 4px; font-size: 12px; white-space: nowrap; }
 .lieve-workspace #lieve-left-panel > .lieve-workspace-tabs [data-panel-tab][aria-selected="true"] { padding-inline: 5px; }
 /* SEO and Markup share one panel/header rhythm, including title rows without actions. */

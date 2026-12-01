@@ -55,30 +55,66 @@
 		const workspace = app.querySelector( '.lieve-editor-workspace' );
 		const handles = [ ...app.querySelectorAll( '[data-resize-panel]' ) ];
 		if ( ! panelLayout || ! workspace || handles.length !== 2 ) { return null; }
+		const panels = { left: app.querySelector( '#lieve-left-panel' ), right: app.querySelector( '#lieve-right-panel' ) };
+		const collapsed = new Set();
+		const motion = window.matchMedia?.( '(prefers-reduced-motion: no-preference)' );
 		let preferences = panelLayout.read( storageKey );
 		let current = panelDefaults( workspace.clientWidth ); let drag = null; let pendingFrame = 0;
+		let slide = null;
 		function persist() { try { if ( storageKey ) { window.localStorage.setItem( storageKey, JSON.stringify( preferences ) ); } } catch ( error ) { /* Restricted/quota-full storage must not block the editor. */ } }
+		function syncDrawers() {
+			const compact = window.innerWidth <= 900;
+			if ( panels.left ) { panels.left.inert = compact ? app.dataset.drawer !== 'elements' : collapsed.has( 'left' ); }
+			if ( panels.right ) { panels.right.inert = compact ? app.dataset.drawer !== 'properties' : collapsed.has( 'right' ); }
+		}
 		function render() {
 			const width = workspace.clientWidth; const compact = window.innerWidth <= 900;
-			current = fitPanelWidths( preferences, width );
+			current = fitPanelWidths( preferences, width, collapsed );
+			syncDrawers();
 			for ( const side of Object.keys( panelLimits ) ) {
+				const hidden = ! compact && collapsed.has( side ) && ! panels[ side ]?.style?.getPropertyValue( '--lv-dock-track' );
+				if ( panels[ side ] && panels[ side ].hidden !== hidden ) { panels[ side ].hidden = hidden; }
 				if ( compact ) { app.style.removeProperty( '--lv-' + side ); } else { app.style.setProperty( '--lv-' + side, current[ side ] + 'px' ); }
 			}
 			handles.forEach( handle => {
 				const side = handle.dataset.resizePanel; const other = side === 'left' ? 'right' : 'left';
-				handle.hidden = compact; handle.tabIndex = compact ? -1 : 0;
+				handle.hidden = compact || collapsed.has( side ); handle.tabIndex = handle.hidden ? -1 : 0;
 				handle.setAttribute( 'aria-valuemin', String( panelLimits[ side ].min ) );
 				handle.setAttribute( 'aria-valuemax', String( Math.max( panelLimits[ side ].min, Math.min( panelLimits[ side ].max, width - current[ other ] - 320 ) ) ) );
 				handle.setAttribute( 'aria-valuenow', String( current[ side ] ) );
 				handle.setAttribute( 'aria-valuetext', current[ side ] + ' pixels' );
 			} );
 		}
+		function endSlide() {
+			if ( ! slide ) { return; }
+			const previous = slide; slide = null; previous.cancel();
+			workspace.classList.remove( 'is-sliding-panels' );
+			Object.values( panels ).forEach( panel => panel?.style.removeProperty( '--lv-dock-track' ) );
+		}
+		function slidePanel( side, expanded ) {
+			const canSlide = motion?.matches && workspace.animate && panels[ side ];
+			const tracks = canSlide ? window.getComputedStyle( workspace ).gridTemplateColumns.split( /\s+/ ).map( parseFloat ) : [];
+			if ( tracks.length !== 3 || ! tracks.every( Number.isFinite ) ) { endSlide(); render(); return; }
+
+			// Keep the dock at reading width while its grid track travels offscreen.
+			const previousWidth = current[ side ];
+			const next = fitPanelWidths( preferences, workspace.clientWidth, collapsed );
+			const panel = panels[ side ];
+			if ( expanded || previousWidth > 0 ) { panel.style.setProperty( '--lv-dock-track', ( expanded ? next[ side ] : previousWidth ) + 'px' ); }
+			slide?.cancel();
+			workspace.classList.add( 'is-sliding-panels' );
+			render();
+			const columns = ( left, right ) => left + 'px minmax(320px, 1fr) ' + right + 'px';
+			const animation = workspace.animate( [ { gridTemplateColumns: columns( tracks[0], tracks[2] ) }, { gridTemplateColumns: columns( current.left, current.right ) } ], { duration: 230, easing: 'cubic-bezier(.23, 1, .32, 1)' } );
+			slide = animation;
+			animation.finished.then( () => { if ( slide === animation ) { endSlide(); render(); } }, () => {} );
+		}
 		function change( side, value ) {
 			const other = side === 'left' ? 'right' : 'left';
 			const max = Math.max( panelLimits[ side ].min, Math.min( panelLimits[ side ].max, workspace.clientWidth - current[ other ] - 320 ) );
 			// Once the user adjusts a fitted layout, keep the opposite panel still
 			// instead of refitting an oversized preference behind the pointer.
-			if ( preferences[ other ] !== null && preferences[ other ] !== current[ other ] ) { preferences[ other ] = current[ other ]; }
+			if ( ! collapsed.has( other ) && preferences[ other ] !== null && preferences[ other ] !== current[ other ] ) { preferences[ other ] = current[ other ]; }
 			preferences[ side ] = Math.round( Math.max( panelLimits[ side ].min, Math.min( max, value ) ) ); render();
 		}
 		function flush() {
@@ -95,7 +131,7 @@
 		handles.forEach( handle => {
 			const side = handle.dataset.resizePanel;
 			handle.addEventListener( 'pointerdown', event => {
-				if ( event.button !== 0 || ! event.isPrimary || window.innerWidth <= 900 || drag ) { return; }
+				if ( handle.hidden || event.button !== 0 || ! event.isPrimary || window.innerWidth <= 900 || drag ) { return; }
 				event.preventDefault(); handle.focus( { preventScroll: true } );
 				drag = { side, handle, pointerId: event.pointerId, start: event.clientX, width: current[ side ], preferences: { ...preferences } };
 				handle.setPointerCapture( event.pointerId ); app.classList.add( 'is-resizing-panels' );
@@ -110,21 +146,37 @@
 			handle.addEventListener( 'lostpointercapture', () => finish( false ) );
 			handle.addEventListener( 'dblclick', () => { preferences[ side ] = null; render(); persist(); } );
 			handle.addEventListener( 'keydown', event => {
-				if ( window.innerWidth <= 900 || drag || ! [ 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter' ].includes( event.key ) ) { return; }
+				if ( handle.hidden || window.innerWidth <= 900 || drag || ! [ 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter' ].includes( event.key ) ) { return; }
 				event.preventDefault();
 				if ( event.key === 'Enter' ) { preferences[ side ] = null; render(); }
 				else { const value = event.key === 'Home' ? panelLimits[ side ].min : event.key === 'End' ? panelLimits[ side ].max : current[ side ] + ( event.key === 'ArrowRight' ? 1 : -1 ) * ( side === 'left' ? 1 : -1 ) * ( event.shiftKey ? 40 : 10 ); change( side, value ); }
 				persist();
 			} );
 		} );
-		const resize = () => { if ( drag ) { finish( false ); } render(); };
+		const resize = () => { if ( drag ) { finish( false ); } endSlide(); render(); };
 		const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver( resize ) : null; observer?.observe( workspace );
 		window.addEventListener( 'resize', resize ); window.addEventListener( 'blur', () => finish( false ) );
+		motion?.addEventListener( 'change', resize );
 		app.addEventListener( 'keydown', event => { if ( drag && event.key === 'Escape' ) { event.preventDefault(); finish( false ); } } );
-		function reset() { finish( false ); preferences = sanitizePanelWidths( null ); render(); persist(); }
+		for ( const side of Object.keys( panels ) ) {
+			const toggle = app.querySelector( '[data-toggle-panel="' + side + '"]' );
+			toggle?.addEventListener( 'click', () => {
+				if ( window.innerWidth <= 900 ) { return; }
+				finish( false );
+				const expanded = collapsed.delete( side );
+				if ( ! expanded ) {
+					if ( panels[ side ]?.contains( app.ownerDocument.activeElement ) ) { toggle.focus( { preventScroll: true } ); }
+					collapsed.add( side );
+				}
+				toggle.setAttribute( 'aria-expanded', String( expanded ) );
+				toggle.dataset.tooltip = expanded ? toggle.dataset.hideTooltip : toggle.dataset.showTooltip;
+				slidePanel( side, expanded );
+			} );
+		}
+		function reset() { finish( false ); endSlide(); preferences = sanitizePanelWidths( null ); render(); persist(); }
 		app.querySelector( '[data-reset-panel-widths]' )?.addEventListener( 'click', reset );
 		render();
-		return { reset };
+		return { reset, syncDrawers };
 	}
 	function create( { app, config, onAddBlock, onCatalogueChange, onBreakpointsChange, onError } ) {
 		const catalogue = app.querySelector( '#lieve-element-catalogue' );

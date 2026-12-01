@@ -333,7 +333,7 @@
 					menuOwner = record;
 					// Firefox can finish an opaque-frame focus transition after the
 					// message callback. Reconcile once, never poll or steal field focus.
-					deferredFocus( context.contextMenu?.querySelector( '[data-context-action]:not(:disabled)' ), () => menuOwner === record && authority( record ) && ! context.contextMenu.hidden && ( document.activeElement === record.portal || document.activeElement === document.body ) );
+					deferredFocus( context.contextMenu?.querySelector( '.lieve-context-scroll' ), () => menuOwner === record && authority( record ) && ! context.contextMenu.hidden && ( document.activeElement === record.portal || document.activeElement === document.body ) );
 					if ( menuElement === context.contextMenu ) return;
 					menuElement = context.contextMenu;
 					const guard = event => {

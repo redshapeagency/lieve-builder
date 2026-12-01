@@ -25,11 +25,28 @@
 .lieve-editor-startup-error, .lieve-editor-startup-actions { display: none; }
 .lieve-editor-startup-error { margin: 16px 0 24px; color: var(--lv-text-2); font: 400 13px/21px var(--lv-font-ui); overflow-wrap: anywhere; }
 .lieve-editor-startup-actions { width: 100%; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.lieve-editor-startup-actions :is(a, button) { box-sizing: border-box; min-height: 40px; margin: 0; font-family: var(--lv-font-ui); font-size: 13px; font-weight: 500; text-decoration: none; }
+.lieve-editor-startup-actions :is(a, button) {
+	box-sizing: border-box;
+	min-height: 40px;
+	margin: 0;
+	border-radius: var(--lv-radius-sm);
+	font-family: var(--lv-font-ui);
+	font-size: 13px;
+	font-weight: 500;
+	text-decoration: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.lieve-editor-startup-actions .lieve-button-primary {
+	border: 0;
+	background: var(--lv-gradient);
+	color: #fff;
+	transition: opacity .15s ease;
+}
 .lieve-editor-startup-actions .lieve-button-secondary { position: relative; isolation: isolate; background: transparent; transition: border-color .15s, background .15s, color .15s; }
 .lieve-editor-startup-actions .lieve-button-secondary::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--lv-gradient-soft); opacity: 0; pointer-events: none; transition: opacity .15s ease; }
 .lieve-editor-startup-actions .lieve-button-secondary:is(:hover, :focus-visible) { color: var(--lv-accent-text); border-color: var(--lieve-accent-border); }
 .lieve-editor-startup-actions .lieve-button-secondary:is(:hover, :focus-visible)::before { opacity: 1; }
+.lieve-editor-startup-actions :is(a, button):active { box-shadow: none; }
 .lieve-editor-startup-actions :is(a, button):focus:not(:focus-visible) { outline: none; box-shadow: none; }
 .lieve-editor-startup-actions :is(a, button):focus-visible { outline: 2px solid var(--lv-violet); outline-offset: 3px; box-shadow: none; }
 .lieve-editor-startup[data-state="error"] :is(.lieve-editor-startup-status, .lieve-editor-startup-progress) { display: none; }

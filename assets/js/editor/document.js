@@ -239,7 +239,7 @@
 		lieveContext.conditionsBuilder?.setTemplateType( lieveContext.state.templateType );
 	}
 
-	function commit( change, preserveInspector = false ) {
+	function commit( change, preserveInspector = false, duplication = null ) {
 		lieveContext.richTextController?.flush(); lieveContext.codeFields?.flush();
 		lieveContext.liveEdit = null;
 		lieveContext.closeContextMenu();
@@ -247,7 +247,7 @@
 		window.LieveHistory.push( lieveContext.state.history, snapshot(), lieveContext.state.future );
 		change();
 		lieveContext.state.dirty = snapshot() !== lieveContext.state.savedSnapshot;
-		lieveContext.renderAll( preserveInspector );
+		lieveContext.renderAll( preserveInspector, duplication );
 	}
 
 	function liveChange( key, change, styleOnly = false ) {
@@ -384,11 +384,14 @@
 			lieveContext.showToast( 'Duplicating this branch would exceed 400 elements.', true );
 			return;
 		}
+		const duplication = { source: selected, copy: null };
 		commit( () => {
 			const copy = cloneWithNewIds( selected );
-			insertRelative( lieveContext.state.document.children, selected.id, copy, true );
-			lieveContext.state.selectedId = copy.id;
-		} );
+			if ( insertRelative( lieveContext.state.document.children, selected.id, copy, true ) ) {
+				duplication.copy = copy;
+				lieveContext.state.selectedId = copy.id;
+			}
+		}, false, duplication );
 	}
 
 	function moveSelected( direction ) {

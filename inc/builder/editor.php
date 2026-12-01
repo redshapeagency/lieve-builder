@@ -266,7 +266,7 @@ function lieve_editor_assets( $hook_suffix ) {
 	wp_enqueue_style( 'lieve-builder-popup', LIEVE_URL . 'assets/css/editor-popup.css', array( 'lieve-builder-appearance' ), lieve_asset_version( 'assets/css/editor-popup.css' ) );
 	// Load the dependency graph before markup; initialize as soon as the editor exists.
 	$controller_handles = array();
-	foreach ( array( 'document', 'context-menu', 'canvas', 'structure', 'controls', 'inspector-style', 'inspector-markup', 'inspector', 'pickers', 'library', 'save' ) as $controller ) {
+	foreach ( array( 'document', 'context-menu', 'canvas', 'canvas-editing', 'structure', 'controls', 'inspector-style', 'inspector-markup', 'inspector', 'pickers', 'library', 'save' ) as $controller ) {
 		$handle = 'lieve-editor-controller-' . $controller;
 		$asset = 'assets/js/editor/' . $controller . '.js';
 		wp_enqueue_script( $handle, LIEVE_URL . $asset, array(), lieve_asset_version( $asset ), false );
@@ -450,9 +450,16 @@ function lieve_render_editor_page() {
 	<template id="lieve-builder-shell">
 	<div id="lieve-builder-app" class="lieve-builder-app lieve-workspace" inert aria-busy="true" data-post-id="<?php echo esc_attr( $post_id ); ?>" data-component-mode="<?php echo lieve_is_component($post_id) ? 'true' : 'false'; ?>" data-color-mode="<?php echo esc_attr( $color_mode ); ?>">
 		<header class="lieve-editor-header">
-			<div class="lieve-editor-brand"><span class="lieve-mark" aria-hidden="true"><?php echo lieve_brand_logo(); ?></span><strong class="lieve-brand-name">Lieve<span>Builder</span></strong></div>
+			<div class="lieve-editor-brand">
+				<a class="lieve-workspace-tool lieve-editor-exit" href="<?php echo esc_url( $exit_url ); ?>"<?php echo lieve_editor_exit_link_attributes(); ?> aria-label="<?php echo esc_attr( lieve_editor_exit_link_label() ); ?>" data-tooltip="<?php echo esc_attr( lieve_editor_exit_link_label() ); ?>"><?php echo lieve_workspace_icon( 'wordpress' ); ?></a>
+				<span class="lieve-mark" aria-hidden="true"><?php echo lieve_brand_logo(); ?></span>
+				<strong class="lieve-brand-name">LieveBuilder</strong>
+			</div>
 			<div class="lieve-document-context">
-				<div class="lieve-document-title"><span title="<?php echo esc_attr( get_the_title( $post_id ) ?: __( 'Untitled', 'lieve-builder' ) ); ?>"><?php echo esc_html( get_the_title( $post_id ) ?: __( 'Untitled', 'lieve-builder' ) ); ?></span><?php if ( $is_template ) : ?><small><?php echo esc_html( lieve_is_component( $post_id ) ? __( 'Component model', 'lieve-builder' ) : __( 'Template', 'lieve-builder' ) ); ?></small><?php endif; ?></div>
+				<div class="lieve-document-heading">
+					<div class="lieve-document-title"><span title="<?php echo esc_attr( get_the_title( $post_id ) ?: __( 'Untitled', 'lieve-builder' ) ); ?>"><?php echo esc_html( get_the_title( $post_id ) ?: __( 'Untitled', 'lieve-builder' ) ); ?></span><?php if ( $is_template ) : ?><small><?php echo esc_html( lieve_is_component( $post_id ) ? __( 'Component model', 'lieve-builder' ) : __( 'Template', 'lieve-builder' ) ); ?></small><?php endif; ?></div>
+					<span id="lieve-save-status" role="status"><?php esc_html_e( 'All changes saved', 'lieve-builder' ); ?></span>
+				</div>
 				<?php if ( $is_template ) : ?>
 					<div class="lieve-template-settings" aria-label="<?php esc_attr_e( 'Template Settings', 'lieve-builder' ); ?>">
 						<label<?php echo lieve_is_component($post_id) ? ' hidden' : ''; ?>><span><?php esc_html_e( 'Type', 'lieve-builder' ); ?></span><select id="lieve-editor-template-type">
@@ -467,118 +474,129 @@ function lieve_render_editor_page() {
 				<?php endif; ?>
 			</div>
 			<div class="lieve-header-actions">
+				<button type="button" class="lieve-workspace-tool" id="lieve-appearance-toggle" aria-pressed="<?php echo 'dark' === $color_mode ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr( 'dark' === $color_mode ? __( 'Switch to light mode', 'lieve-builder' ) : __( 'Switch to dark mode', 'lieve-builder' ) ); ?>" data-tooltip="<?php echo esc_attr( 'dark' === $color_mode ? __( 'Switch to light mode', 'lieve-builder' ) : __( 'Switch to dark mode', 'lieve-builder' ) ); ?>"><span data-appearance-icon="light"<?php if ( 'dark' === $color_mode ) { echo ' hidden'; } ?>><?php echo lieve_workspace_icon( 'moon' ); ?></span><span data-appearance-icon="dark"<?php if ( 'light' === $color_mode ) { echo ' hidden'; } ?>><?php echo lieve_workspace_icon( 'sun' ); ?></span></button>
 				<?php if ( $is_template ) : ?><button type="button" class="lieve-button-secondary lieve-document-toggle" data-toggle-document aria-expanded="false"><?php esc_html_e( 'Document', 'lieve-builder' ); ?></button><?php endif; ?>
-				<button type="button" class="lieve-icon-button" id="lieve-undo" title="<?php esc_attr_e( 'Undo', 'lieve-builder' ); ?>" aria-label="<?php esc_attr_e( 'Undo', 'lieve-builder' ); ?>" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 4-5 5 5 5M4 9h9a7 7 0 0 1 7 7v4"/></svg></button>
-				<button type="button" class="lieve-icon-button" id="lieve-redo" title="<?php esc_attr_e( 'Redo', 'lieve-builder' ); ?>" aria-label="<?php esc_attr_e( 'Redo', 'lieve-builder' ); ?>" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m15 4 5 5-5 5M20 9h-9a7 7 0 0 0-7 7v4"/></svg></button>
-				<button type="button" class="lieve-button-secondary" id="lieve-templates-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><?php esc_html_e( 'Library', 'lieve-builder' ); ?></button>
-					<a class="lieve-button-secondary" id="lieve-preview-link" href="<?php echo esc_url( get_permalink( $post_id ) ); ?>" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><?php esc_html_e( 'Preview', 'lieve-builder' ); ?></a>
-				<button type="button" class="lieve-button-primary" id="lieve-save"><?php esc_html_e( 'Save', 'lieve-builder' ); ?></button>
-				<span class="lieve-save-shortcut" title="<?php esc_attr_e( 'Save with Command+S or Ctrl+S', 'lieve-builder' ); ?>">⌘S / Ctrl+S</span>
+				<div class="lieve-history-actions" role="group" aria-label="<?php esc_attr_e( 'Edit history', 'lieve-builder' ); ?>">
+					<button type="button" class="lieve-icon-button" id="lieve-undo" title="<?php esc_attr_e( 'Undo', 'lieve-builder' ); ?>" aria-label="<?php esc_attr_e( 'Undo', 'lieve-builder' ); ?>" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 4-5 5 5 5M4 9h9a7 7 0 0 1 7 7v4"/></svg></button>
+					<button type="button" class="lieve-icon-button" id="lieve-redo" title="<?php esc_attr_e( 'Redo', 'lieve-builder' ); ?>" aria-label="<?php esc_attr_e( 'Redo', 'lieve-builder' ); ?>" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m15 4 5 5-5 5M20 9h-9a7 7 0 0 0-7 7v4"/></svg></button>
+				</div>
+				<button type="button" class="lieve-button-secondary" id="lieve-templates-open" aria-label="<?php esc_attr_e( 'Library', 'lieve-builder' ); ?>" data-tooltip="<?php esc_attr_e( 'Library', 'lieve-builder' ); ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span><?php esc_html_e( 'Library', 'lieve-builder' ); ?></span></button>
+				<a class="lieve-button-secondary" id="lieve-preview-link" aria-label="<?php esc_attr_e( 'Preview', 'lieve-builder' ); ?>" data-tooltip="<?php esc_attr_e( 'Preview', 'lieve-builder' ); ?>" href="<?php echo esc_url( get_permalink( $post_id ) ); ?>" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span><?php esc_html_e( 'Preview', 'lieve-builder' ); ?></span></a>
+				<button type="button" class="lieve-button-primary" id="lieve-save" aria-keyshortcuts="Control+s Meta+s" data-tooltip="<?php esc_attr_e( 'Save · Ctrl+S or ⌘S', 'lieve-builder' ); ?>"><?php esc_html_e( 'Save', 'lieve-builder' ); ?></button>
 			</div>
 		</header>
 
 		<div class="lieve-editor-workspace">
 			<aside id="lieve-left-panel" class="lieve-left-panel" aria-label="<?php esc_attr_e( 'Page workspace', 'lieve-builder' ); ?>">
-				<div class="lieve-workspace-tools" role="toolbar" aria-label="<?php esc_attr_e( 'Workspace tools', 'lieve-builder' ); ?>">
-					<a class="lieve-workspace-tool" href="<?php echo esc_url( $exit_url ); ?>"<?php echo lieve_editor_exit_link_attributes(); ?> aria-label="<?php echo esc_attr( lieve_editor_exit_link_label() ); ?>" data-tooltip="<?php echo esc_attr( lieve_editor_exit_link_label() ); ?>"><?php echo lieve_workspace_icon( 'wordpress' ); ?></a>
-					<?php if ( $is_template ) : ?><button type="button" class="lieve-workspace-tool" id="lieve-editor-conditions-open" aria-label="<?php esc_attr_e( 'Template conditions', 'lieve-builder' ); ?>" aria-haspopup="dialog" aria-controls="lieve-conditions-modal" data-tooltip="<?php esc_attr_e( 'Template conditions', 'lieve-builder' ); ?>"><?php echo lieve_workspace_icon( 'conditions' ); ?><span class="lieve-workspace-tool-badge" id="lieve-editor-condition-count" aria-hidden="true"<?php if ( ! count( lieve_get_template_conditions( $post_id ) ) ) { echo ' hidden'; } ?>><?php echo esc_html( count( lieve_get_template_conditions( $post_id ) ) ); ?></span></button><?php endif; ?>
-					<button type="button" class="lieve-workspace-tool" id="lieve-breakpoints-open" aria-label="<?php esc_attr_e( 'Responsive breakpoints', 'lieve-builder' ); ?>" aria-haspopup="dialog" aria-controls="lieve-breakpoints-modal" data-tooltip="<?php esc_attr_e( 'Responsive breakpoints', 'lieve-builder' ); ?>"><?php echo lieve_workspace_icon( 'breakpoints' ); ?></button>
-					<button type="button" class="lieve-workspace-tool" id="lieve-variables-open" aria-haspopup="dialog" aria-controls="lieve-variables-modal" aria-label="<?php esc_attr_e( 'System variables', 'lieve-builder' ); ?>" data-tooltip="<?php esc_attr_e( 'System variables', 'lieve-builder' ); ?>"><?php echo lieve_workspace_icon( 'variables' ); ?></button>
-					<button type="button" class="lieve-workspace-tool" id="lieve-classes-open" aria-haspopup="dialog" aria-controls="lieve-classes-modal" aria-label="Classes" data-tooltip="Classes"><?php echo lieve_workspace_icon( 'classes' ); ?></button>
-					<button type="button" class="lieve-workspace-tool" id="lieve-colors-open" aria-haspopup="dialog" aria-controls="lieve-colors-modal" aria-label="<?php esc_attr_e( 'Colors and palettes', 'lieve-builder' ); ?>" data-tooltip="<?php esc_attr_e( 'Colors and palettes', 'lieve-builder' ); ?>"><?php echo lieve_workspace_icon( 'colors' ); ?></button>
-					<button type="button" class="lieve-workspace-tool" id="lieve-appearance-toggle" aria-pressed="<?php echo 'dark' === $color_mode ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr( 'dark' === $color_mode ? __( 'Switch to light mode', 'lieve-builder' ) : __( 'Switch to dark mode', 'lieve-builder' ) ); ?>" data-tooltip="<?php echo esc_attr( 'dark' === $color_mode ? __( 'Switch to light mode', 'lieve-builder' ) : __( 'Switch to dark mode', 'lieve-builder' ) ); ?>"><span data-appearance-icon="light"<?php if ( 'dark' === $color_mode ) { echo ' hidden'; } ?>><?php echo lieve_workspace_icon( 'moon' ); ?></span><span data-appearance-icon="dark"<?php if ( 'light' === $color_mode ) { echo ' hidden'; } ?>><?php echo lieve_workspace_icon( 'sun' ); ?></span></button>
-				</div>
-				<div class="lieve-workspace-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Workspace panels', 'lieve-builder' ); ?>">
-					<button type="button" role="tab" id="lieve-elements-tab" aria-selected="true" aria-controls="lieve-elements-panel" data-panel-tab="elements"><?php esc_html_e( 'Elements', 'lieve-builder' ); ?></button>
-					<button type="button" role="tab" id="lieve-structure-tab" aria-selected="false" tabindex="-1" aria-controls="lieve-structure-panel" data-panel-tab="structure"><?php esc_html_e( 'Structure', 'lieve-builder' ); ?></button>
-					<button type="button" role="tab" id="lieve-seo-tab" aria-selected="false" tabindex="-1" aria-controls="lieve-seo-panel" data-panel-tab="seo"><?php esc_html_e( 'SEO', 'lieve-builder' ); ?></button>
-					<button type="button" role="tab" id="lieve-page-markup-tab" aria-selected="false" tabindex="-1" aria-controls="lieve-page-markup-panel" data-panel-tab="page-markup"><?php esc_html_e( 'Markup', 'lieve-builder' ); ?></button>
-				</div>
-				<section id="lieve-elements-panel" class="lieve-workspace-panel" role="tabpanel" aria-labelledby="lieve-elements-tab">
-					<?php
-					$element_registry = lieve_element_registry();
-					$group_counts = array_count_values( array_column( $element_registry, 'group' ) );
-					$element_groups = array_keys( $group_counts );
-					?>
-					<div class="lieve-element-toolbar">
-						<div class="lieve-element-search lieve-search-field" data-lieve-search-field>
-							<?php echo lieve_element_icon( 'search' ); ?>
-							<input type="search" class="lieve-search-input" id="lieve-element-search" aria-label="<?php esc_attr_e( 'Search elements', 'lieve-builder' ); ?>" placeholder="<?php esc_attr_e( 'Search elements…', 'lieve-builder' ); ?>" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">
-							<kbd aria-hidden="true">/</kbd>
-							<button type="button" class="lieve-search-clear" data-lieve-search-clear aria-label="<?php esc_attr_e( 'Clear search', 'lieve-builder' ); ?>" data-tooltip="<?php esc_attr_e( 'Clear search', 'lieve-builder' ); ?>" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
-						</div>
-						<div class="lieve-element-filter-row">
-							<div class="lieve-widget-category-picker"><select id="lieve-widget-category" data-ds-select-kind="categories" aria-label="<?php esc_attr_e( 'Widget category', 'lieve-builder' ); ?>"><option value="all"><?php esc_html_e( 'All categories', 'lieve-builder' ); ?></option><option value="pinned"><?php esc_html_e( 'Pinned elements', 'lieve-builder' ); ?></option><?php foreach ( $element_groups as $group ) : ?><option value="<?php echo esc_attr( $group ); ?>"><?php echo esc_html( $group . ' · ' . $group_counts[ $group ] ); ?></option><?php endforeach; ?></select></div>
-							<div class="lieve-widget-categories" role="group" aria-label="<?php esc_attr_e( 'Widget filters', 'lieve-builder' ); ?>">
-								<button type="button" data-element-category-tab="pinned" data-tooltip="<?php esc_attr_e( 'Pinned elements', 'lieve-builder' ); ?>" aria-label="<?php esc_attr_e( 'Pinned elements', 'lieve-builder' ); ?>" aria-controls="lieve-element-catalogue" aria-pressed="false"><?php echo lieve_element_category_icon( 'pinned' ); ?></button>
+				<div class="lieve-navigator-layout">
+				<?php lieve_render_editor_navigation(); ?>
+				<div class="lieve-navigator-content">
+					<section id="lieve-elements-panel" class="lieve-workspace-panel" role="tabpanel" aria-labelledby="lieve-elements-tab">
+						<?php
+						$element_registry = lieve_element_registry();
+						$group_counts = array_count_values( array_column( $element_registry, 'group' ) );
+						$element_groups = array_keys( $group_counts );
+						?>
+						<div class="lieve-element-toolbar">
+							<h2 class="lieve-browser-title"><?php esc_html_e( 'Add elements', 'lieve-builder' ); ?></h2>
+							<div class="lieve-element-search lieve-search-field" data-lieve-search-field>
+								<?php echo lieve_element_icon( 'search' ); ?>
+								<input type="search" class="lieve-search-input" id="lieve-element-search" aria-label="<?php esc_attr_e( 'Search elements', 'lieve-builder' ); ?>" placeholder="<?php esc_attr_e( 'Search elements…', 'lieve-builder' ); ?>" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">
+								<kbd aria-hidden="true">/</kbd>
+								<button type="button" class="lieve-search-clear" data-lieve-search-clear aria-label="<?php esc_attr_e( 'Clear search', 'lieve-builder' ); ?>" data-tooltip="<?php esc_attr_e( 'Clear search', 'lieve-builder' ); ?>" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+							</div>
+							<div class="lieve-element-filter-row">
+								<div class="lieve-widget-category-picker"><select id="lieve-widget-category" data-ds-select-kind="categories" aria-label="<?php esc_attr_e( 'Widget category', 'lieve-builder' ); ?>"><option value="all"><?php esc_html_e( 'All categories', 'lieve-builder' ); ?></option><option value="pinned"><?php esc_html_e( 'Pinned elements', 'lieve-builder' ); ?></option><?php foreach ( $element_groups as $group ) : ?><option value="<?php echo esc_attr( $group ); ?>"><?php echo esc_html( $group . ' · ' . $group_counts[ $group ] ); ?></option><?php endforeach; ?></select></div>
+								<div class="lieve-widget-categories" role="group" aria-label="<?php esc_attr_e( 'Widget filters', 'lieve-builder' ); ?>">
+									<button type="button" data-element-category-tab="pinned" data-tooltip="<?php esc_attr_e( 'Pinned elements', 'lieve-builder' ); ?>" aria-label="<?php esc_attr_e( 'Pinned elements', 'lieve-builder' ); ?>" aria-controls="lieve-element-catalogue" aria-pressed="false"><?php echo lieve_element_category_icon( 'pinned' ); ?></button>
+								</div>
 							</div>
 						</div>
-					</div>
-					<div class="lieve-element-catalogue" id="lieve-element-catalogue" role="region" aria-label="<?php esc_attr_e( 'Elements', 'lieve-builder' ); ?>" data-category="all" tabindex="0">
-						<section class="lieve-element-category lieve-pinned-category" id="lieve-pinned-category" data-element-group="pinned" aria-labelledby="lieve-pinned-heading" hidden><div class="lieve-element-category-heading"><h3 class="lieve-element-category-name" id="lieve-pinned-heading"><?php esc_html_e( 'Pinned', 'lieve-builder' ); ?></h3><span class="lieve-element-category-count" aria-hidden="true">0</span></div><div class="lieve-block-library" id="lieve-pinned-library"></div></section>
-					<?php
-					$previous_group   = '';
-					foreach ( $element_registry as $type => $definition ) :
-					?>
-						<?php if ( $previous_group !== $definition['group'] ) : ?>
-							<?php if ( $previous_group ) { echo '</div></section>'; } ?>
-							<section class="lieve-element-category" data-element-group="<?php echo esc_attr( $definition['group'] ); ?>" aria-labelledby="lieve-category-heading-<?php echo esc_attr( sanitize_title( $definition['group'] ) ); ?>"><div class="lieve-element-category-heading"><h3 class="lieve-element-category-name" id="lieve-category-heading-<?php echo esc_attr( sanitize_title( $definition['group'] ) ); ?>"><?php echo esc_html( $definition['group'] ); ?></h3><span class="lieve-element-category-count" aria-hidden="true"><?php echo esc_html( $group_counts[ $definition['group'] ] ); ?></span></div><div class="lieve-block-library">
-							<?php $previous_group = $definition['group']; ?>
-						<?php endif; ?>
-						<?php $tile_description = $definition['label'] . ( ! empty( $definition['dependency'] ) ? ' — ' . $definition['dependency'] : '' ); ?>
-						<div class="lieve-element-tile" data-element-type="<?php echo esc_attr( $type ); ?>" data-tooltip="<?php echo esc_attr( $tile_description ); ?>"<?php if ( ! empty( $definition['dependency'] ) ) { echo ' role="group" tabindex="0" aria-label="' . esc_attr( $tile_description ) . '"'; } ?>>
-						<button type="button" data-add-block="<?php echo esc_attr( $type ); ?>" data-element-search="<?php echo esc_attr( strtolower( $definition['label'] . ' ' . $definition['group'] . ' ' . $type ) ); ?>"<?php if ( ! empty( $definition['dependency'] ) ) { echo ' disabled'; } ?>>
-							<span class="lieve-element-tile-icon" aria-hidden="true"><?php echo lieve_element_icon( $definition['icon'] ); ?></span>
-							<span class="lieve-element-tile-label"><?php echo esc_html( $definition['label'] ); ?></span>
-							<?php if ( ! empty( $definition['dependency'] ) ) : ?><small class="lieve-element-tile-dependency"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><span class="screen-reader-text"><?php echo esc_html( $definition['dependency'] ); ?></span></small><?php endif; ?>
-						</button>
-						<button type="button" class="lieve-element-pin" data-pin-element="<?php echo esc_attr( $type ); ?>" data-tooltip="" aria-pressed="false" aria-label="<?php echo esc_attr( sprintf( __( 'Pin %s', 'lieve-builder' ), $definition['label'] ) ); ?>" title="<?php echo esc_attr( sprintf( __( 'Pin %s', 'lieve-builder' ), $definition['label'] ) ); ?>"><?php echo lieve_workspace_icon( 'pin' ); ?></button>
+						<div class="lieve-element-catalogue" id="lieve-element-catalogue" role="region" aria-label="<?php esc_attr_e( 'Elements', 'lieve-builder' ); ?>" data-category="all" tabindex="0">
+							<section class="lieve-element-category lieve-pinned-category" id="lieve-pinned-category" data-element-group="pinned" aria-labelledby="lieve-pinned-heading" hidden><div class="lieve-element-category-heading"><h3 class="lieve-element-category-name" id="lieve-pinned-heading"><?php esc_html_e( 'Pinned', 'lieve-builder' ); ?></h3><span class="lieve-element-category-count" aria-hidden="true">0</span></div><div class="lieve-block-library" id="lieve-pinned-library"></div></section>
+						<?php
+						$previous_group   = '';
+						foreach ( $element_registry as $type => $definition ) :
+						?>
+							<?php if ( $previous_group !== $definition['group'] ) : ?>
+								<?php if ( $previous_group ) { echo '</div></section>'; } ?>
+								<section class="lieve-element-category" data-element-group="<?php echo esc_attr( $definition['group'] ); ?>" aria-labelledby="lieve-category-heading-<?php echo esc_attr( sanitize_title( $definition['group'] ) ); ?>"><div class="lieve-element-category-heading"><h3 class="lieve-element-category-name" id="lieve-category-heading-<?php echo esc_attr( sanitize_title( $definition['group'] ) ); ?>"><?php echo esc_html( $definition['group'] ); ?></h3><span class="lieve-element-category-count" aria-hidden="true"><?php echo esc_html( $group_counts[ $definition['group'] ] ); ?></span></div><div class="lieve-block-library">
+								<?php $previous_group = $definition['group']; ?>
+							<?php endif; ?>
+							<?php $tile_description = $definition['label'] . ( ! empty( $definition['dependency'] ) ? ' — ' . $definition['dependency'] : '' ); ?>
+							<div class="lieve-element-tile" data-element-type="<?php echo esc_attr( $type ); ?>" data-tooltip="<?php echo esc_attr( $tile_description ); ?>"<?php if ( ! empty( $definition['dependency'] ) ) { echo ' role="group" tabindex="0" aria-label="' . esc_attr( $tile_description ) . '"'; } ?>>
+							<button type="button" data-add-block="<?php echo esc_attr( $type ); ?>" data-element-search="<?php echo esc_attr( strtolower( $definition['label'] . ' ' . $definition['group'] . ' ' . $type ) ); ?>"<?php if ( ! empty( $definition['dependency'] ) ) { echo ' disabled'; } ?>>
+								<span class="lieve-element-tile-icon" aria-hidden="true"><?php echo lieve_element_icon( $definition['icon'] ); ?></span>
+								<span class="lieve-element-tile-label"><?php echo esc_html( $definition['label'] ); ?></span>
+								<?php if ( ! empty( $definition['dependency'] ) ) : ?><small class="lieve-element-tile-dependency"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><span class="screen-reader-text"><?php echo esc_html( $definition['dependency'] ); ?></span></small><?php endif; ?>
+							</button>
+							<button type="button" class="lieve-element-pin" data-pin-element="<?php echo esc_attr( $type ); ?>" data-tooltip="" aria-pressed="false" aria-label="<?php echo esc_attr( sprintf( __( 'Pin %s', 'lieve-builder' ), $definition['label'] ) ); ?>" title="<?php echo esc_attr( sprintf( __( 'Pin %s', 'lieve-builder' ), $definition['label'] ) ); ?>"><?php echo lieve_workspace_icon( 'pin' ); ?></button>
+							</div>
+						<?php endforeach; echo '</div></section>'; ?>
+							<p class="lieve-element-search-empty" role="status" hidden><?php esc_html_e( 'No matching elements. Try a different search.', 'lieve-builder' ); ?></p>
 						</div>
-					<?php endforeach; echo '</div></section>'; ?>
-						<p class="lieve-element-search-empty" role="status" hidden><?php esc_html_e( 'No matching elements. Try a different search.', 'lieve-builder' ); ?></p>
-					</div>
-				</section>
-				<section id="lieve-structure-panel" class="lieve-workspace-panel" role="tabpanel" aria-labelledby="lieve-structure-tab" hidden>
-					<div class="lieve-structure-toolbar">
-					<div class="lieve-structure-actions" data-structure-actions role="group" aria-label="<?php esc_attr_e( 'Content actions', 'lieve-builder' ); ?>">
-						<?php foreach ( array( 'copy' => array( 'copy', __( 'Copy all content', 'lieve-builder' ) ), 'paste' => array( 'paste', __( 'Paste content at page root', 'lieve-builder' ) ), 'clear' => array( 'trash', __( 'Clear all content', 'lieve-builder' ) ), 'html' => array( 'html', __( 'Paste external HTML (coming soon)', 'lieve-builder' ) ) ) as $action => $control ) : ?>
-							<button type="button" class="lieve-button-secondary" data-structure-action="<?php echo esc_attr( $action ); ?>" aria-label="<?php echo esc_attr( $control[1] ); ?>" data-tooltip="<?php echo esc_attr( $control[1] ); ?>"<?php disabled( 'html' === $action ); ?>><?php echo lieve_workspace_icon( $control[0] ); ?></button>
-						<?php endforeach; ?>
-					</div>
-						<button type="button" class="lieve-button-secondary lieve-structure-help" aria-label="<?php esc_attr_e( 'Structure help', 'lieve-builder' ); ?>" aria-describedby="lieve-structure-instructions" data-tooltip="<?php esc_attr_e( 'Click a name to rename. Drag above or below to reorder, or inside a layout element to nest. Use the context menu for keyboard move actions.', 'lieve-builder' ); ?>"><?php echo lieve_element_icon( 'help' ); ?></button>
-					</div>
-					<p id="lieve-structure-instructions" class="screen-reader-text"><?php esc_html_e( 'Click a name to rename. Drag above or below to reorder, or inside a layout element to nest. Use the context menu for keyboard move actions.', 'lieve-builder' ); ?></p>
-						<div id="lieve-structure" class="lieve-structure" role="tree" aria-describedby="lieve-structure-instructions" aria-label="<?php esc_attr_e( 'Content structure', 'lieve-builder' ); ?>"></div>
-				</section>
-				<section id="lieve-seo-panel" class="lieve-workspace-panel lieve-page-settings-panel" role="tabpanel" aria-labelledby="lieve-seo-tab" hidden></section>
-				<section id="lieve-page-markup-panel" class="lieve-workspace-panel lieve-head-controls lieve-page-settings-panel" role="tabpanel" aria-labelledby="lieve-page-markup-tab" hidden>
-					<div class="lieve-head-intro lieve-page-settings-intro"><div class="lieve-page-settings-title-row"><h2><?php esc_html_e( 'Page markup', 'lieve-builder' ); ?></h2></div><p><?php echo esc_html( $is_template ? __( 'Body, Main and the document head belong to individual pages, not reusable templates. Open a page to override its markup.', 'lieve-builder' ) : __( 'Manage page IDs and head output in one place. Inherited values follow your site Settings; overrides apply only to this page.', 'lieve-builder' ) ); ?></p></div>
-					<?php if ( ! $is_template ) : ?>
-					<details class="lieve-seo-section lieve-page-markup-section" data-page-markup-section="ids">
-						<summary><strong><?php esc_html_e( 'Page IDs', 'lieve-builder' ); ?></strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary>
-						<div id="lieve-page-ids-controls" class="lieve-seo-section-body"></div>
-					</details>
-					<details class="lieve-seo-section lieve-page-markup-section" data-page-markup-section="head">
-						<summary><strong><?php esc_html_e( 'Head output', 'lieve-builder' ); ?></strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary>
-						<div id="lieve-head-panel" class="lieve-seo-section-body"></div>
-					</details>
-					<?php endif; ?>
-				</section>
+					</section>
+					<section id="lieve-structure-panel" class="lieve-workspace-panel" role="tabpanel" aria-labelledby="lieve-structure-tab" hidden>
+						<div class="lieve-structure-heading"><h2 class="lieve-browser-title"><?php esc_html_e( 'Structure', 'lieve-builder' ); ?></h2><span id="lieve-element-total"><?php esc_html_e( '0 elements', 'lieve-builder' ); ?></span></div>
+						<div class="lieve-structure-toolbar">
+						<div class="lieve-structure-actions" data-structure-actions role="group" aria-label="<?php esc_attr_e( 'Content actions', 'lieve-builder' ); ?>">
+							<?php foreach ( array( 'copy' => array( 'copy', __( 'Copy all content', 'lieve-builder' ) ), 'paste' => array( 'paste', __( 'Paste content at page root', 'lieve-builder' ) ), 'clear' => array( 'trash', __( 'Clear all content', 'lieve-builder' ) ), 'html' => array( 'html', __( 'Paste external HTML (coming soon)', 'lieve-builder' ) ) ) as $action => $control ) : ?>
+								<button type="button" class="lieve-button-secondary" data-structure-action="<?php echo esc_attr( $action ); ?>" aria-label="<?php echo esc_attr( $control[1] ); ?>" data-tooltip="<?php echo esc_attr( $control[1] ); ?>"<?php disabled( 'html' === $action ); ?>><?php echo lieve_workspace_icon( $control[0] ); ?></button>
+							<?php endforeach; ?>
+						</div>
+							<button type="button" class="lieve-button-secondary lieve-structure-help" aria-label="<?php esc_attr_e( 'Structure help', 'lieve-builder' ); ?>" aria-controls="lieve-structure-instructions" aria-expanded="false"><?php echo lieve_element_icon( 'help' ); ?></button>
+						</div>
+						<p id="lieve-structure-instructions" class="screen-reader-text lieve-structure-instructions"><?php esc_html_e( 'Click a name to rename. Drag above or below to reorder, or inside a layout element to nest. Use the context menu for keyboard move actions.', 'lieve-builder' ); ?></p>
+							<div id="lieve-structure" class="lieve-structure" role="tree" aria-describedby="lieve-structure-instructions" aria-label="<?php esc_attr_e( 'Content structure', 'lieve-builder' ); ?>"></div>
+					</section>
+					<section id="lieve-seo-panel" class="lieve-workspace-panel lieve-page-settings-panel" role="tabpanel" aria-labelledby="lieve-seo-tab" hidden></section>
+					<section id="lieve-page-markup-panel" class="lieve-workspace-panel lieve-head-controls lieve-page-settings-panel" role="tabpanel" aria-labelledby="lieve-page-markup-tab" hidden>
+						<div class="lieve-head-intro lieve-page-settings-intro"><div class="lieve-page-settings-title-row"><h2><?php esc_html_e( 'Page markup', 'lieve-builder' ); ?></h2></div><p><?php echo esc_html( $is_template ? __( 'Body, Main and the document head belong to individual pages, not reusable templates. Open a page to override its markup.', 'lieve-builder' ) : __( 'Manage page IDs and head output in one place. Inherited values follow your site Settings; overrides apply only to this page.', 'lieve-builder' ) ); ?></p></div>
+						<?php if ( ! $is_template ) : ?>
+						<details class="lieve-seo-section lieve-page-markup-section" data-page-markup-section="ids">
+							<summary><strong><?php esc_html_e( 'Page IDs', 'lieve-builder' ); ?></strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary>
+							<div id="lieve-page-ids-controls" class="lieve-seo-section-body"></div>
+						</details>
+						<details class="lieve-seo-section lieve-page-markup-section" data-page-markup-section="head">
+							<summary><strong><?php esc_html_e( 'Head output', 'lieve-builder' ); ?></strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary>
+							<div id="lieve-head-panel" class="lieve-seo-section-body"></div>
+						</details>
+						<?php endif; ?>
+					</section>
+					<section id="lieve-site-panel" class="lieve-workspace-panel lieve-site-tools" role="tabpanel" aria-labelledby="lieve-site-tab" hidden>
+						<h2 id="lieve-site-tools-title" class="lieve-browser-title"><?php esc_html_e( 'Site tools', 'lieve-builder' ); ?></h2>
+						<div class="lieve-workspace-tools" role="toolbar" aria-labelledby="lieve-site-tools-title" aria-orientation="vertical">
+							<?php lieve_render_editor_site_tools( $is_template, $post_id ); ?>
+						</div>
+					</section>
+				</div>
+				</div>
 			</aside>
 
 			<main class="lieve-stage-wrap">
+				<header class="lieve-canvas-heading">
+					<div class="lieve-canvas-heading-start">
+						<button type="button" class="lieve-button-secondary lieve-panel-toggle" data-toggle-panel="left" aria-controls="lieve-left-panel" aria-expanded="true" aria-label="<?php esc_attr_e( 'Navigator', 'lieve-builder' ); ?>" data-tooltip="<?php esc_attr_e( 'Hide Navigator', 'lieve-builder' ); ?>" data-show-tooltip="<?php esc_attr_e( 'Show Navigator', 'lieve-builder' ); ?>" data-hide-tooltip="<?php esc_attr_e( 'Hide Navigator', 'lieve-builder' ); ?>"><?php echo lieve_workspace_icon( 'panel-left' ); ?></button>
+						<div class="lieve-canvas-title"><?php echo lieve_workspace_icon( 'canvas' ); ?><strong><?php esc_html_e( 'Canvas', 'lieve-builder' ); ?></strong></div>
+					</div>
+					<nav id="lieve-element-breadcrumb" aria-label="<?php esc_attr_e( 'Selected element path', 'lieve-builder' ); ?>"></nav>
+					<div class="lieve-canvas-actions"></div>
+					<div class="lieve-canvas-heading-end">
+						<span id="lieve-viewport-label" class="lieve-viewport-label"><?php esc_html_e( 'Responsive preview', 'lieve-builder' ); ?></span>
+						<button type="button" class="lieve-button-secondary lieve-panel-toggle" data-toggle-panel="right" aria-controls="lieve-right-panel" aria-expanded="true" aria-label="<?php esc_attr_e( 'Properties', 'lieve-builder' ); ?>" data-tooltip="<?php esc_attr_e( 'Hide Properties', 'lieve-builder' ); ?>" data-show-tooltip="<?php esc_attr_e( 'Show Properties', 'lieve-builder' ); ?>" data-hide-tooltip="<?php esc_attr_e( 'Hide Properties', 'lieve-builder' ); ?>"><?php echo lieve_workspace_icon( 'panel-right' ); ?></button>
+					</div>
+				</header>
+				<div class="lieve-stage-scroll" data-viewport-pending aria-busy="true" tabindex="0" role="region" aria-label="<?php esc_attr_e( 'Canvas workspace', 'lieve-builder' ); ?>">
+					<div id="lieve-canvas" class="lieve-canvas is-desktop" aria-label="<?php esc_attr_e( 'Composition Area', 'lieve-builder' ); ?>"></div>
+				</div>
 				<div class="lieve-device-bar" role="group" aria-label="<?php esc_attr_e( 'Preview Size', 'lieve-builder' ); ?>">
-					<button type="button" class="lieve-drawer-toggle" data-toggle-drawer="elements" aria-expanded="false"><?php esc_html_e( 'Elements', 'lieve-builder' ); ?></button>
+					<button type="button" class="lieve-drawer-toggle" data-toggle-drawer="elements" aria-controls="lieve-left-panel" aria-expanded="false" aria-label="<?php esc_attr_e( 'Navigator', 'lieve-builder' ); ?>"><?php echo lieve_workspace_icon( 'close' ); ?><?php esc_html_e( 'Navigator', 'lieve-builder' ); ?></button>
 					<button type="button" class="lieve-button-secondary lieve-panels-reset" data-reset-panel-widths aria-label="<?php esc_attr_e( 'Reset panel widths', 'lieve-builder' ); ?>" data-tooltip="<?php esc_attr_e( 'Reset both panel widths', 'lieve-builder' ); ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.7 8M3 4v6h6"/></svg></button>
 					<div class="lieve-editor-zoom-control" data-viewport-pending><select id="lieve-editor-zoom" data-editor-zoom aria-label="<?php esc_attr_e( 'Canvas zoom', 'lieve-builder' ); ?>" hidden><option value="fit"><?php esc_html_e( 'Fit', 'lieve-builder' ); ?></option><?php foreach ( array( 25, 50, 75, 100, 150, 200 ) as $zoom ) : ?><option value="<?php echo esc_attr( $zoom ); ?>"><?php echo esc_html( $zoom . '%' ); ?></option><?php endforeach; ?></select><button type="button" class="lieve-ds-select-trigger" aria-label="<?php esc_attr_e( 'Canvas zoom', 'lieve-builder' ); ?>" aria-haspopup="listbox" aria-expanded="false"><?php esc_html_e( 'Fit', 'lieve-builder' ); ?></button></div>
 					<div class="lieve-device-choices" role="group" aria-label="<?php esc_attr_e( 'Responsive style contexts', 'lieve-builder' ); ?>">
 					<?php foreach ( $preview_breakpoints as $breakpoint ) : ?><button type="button" data-device="<?php echo esc_attr( $breakpoint['id'] ); ?>" data-device-icon="<?php echo esc_attr( $breakpoint['icon'] ); ?>" aria-label="<?php echo esc_attr( $breakpoint['name'] . ' · ' . $breakpoint['width'] . 'px' . ( $breakpoint['base'] ? ' · Base styles' : '' ) ); ?>" title="<?php echo esc_attr( $breakpoint['name'] . ' · ' . $breakpoint['width'] . 'px' . ( $breakpoint['base'] ? ' · Base styles' : '' ) ); ?>" aria-pressed="<?php echo $breakpoint['base'] ? 'true' : 'false'; ?>"<?php echo $breakpoint['base'] ? ' class="is-active"' : ''; ?>><?php echo lieve_breakpoint_icon( $breakpoint['icon'] ); ?></button><?php endforeach; ?>
 					</div>
-					<span id="lieve-viewport-label" class="lieve-viewport-label"><?php esc_html_e( 'Responsive preview', 'lieve-builder' ); ?></span>
-					<button type="button" class="lieve-drawer-toggle" data-toggle-drawer="properties" aria-expanded="false"><?php esc_html_e( 'Properties', 'lieve-builder' ); ?></button>
-				</div>
-				<div class="lieve-stage-scroll" data-viewport-pending aria-busy="true" tabindex="0" role="region" aria-label="<?php esc_attr_e( 'Canvas workspace', 'lieve-builder' ); ?>">
-					<div id="lieve-canvas" class="lieve-canvas is-desktop" aria-label="<?php esc_attr_e( 'Composition Area', 'lieve-builder' ); ?>"></div>
+					<button type="button" class="lieve-drawer-toggle" data-toggle-drawer="properties" aria-controls="lieve-right-panel" aria-expanded="false"><?php esc_html_e( 'Properties', 'lieve-builder' ); ?></button>
 				</div>
 			</main>
 
@@ -593,7 +611,6 @@ function lieve_render_editor_page() {
 			<div class="lieve-panel-resizer" data-resize-panel="left" role="separator" aria-orientation="vertical" aria-label="<?php esc_attr_e( 'Resize Elements and Structure panel', 'lieve-builder' ); ?>" aria-controls="lieve-left-panel" aria-valuemin="210" aria-valuemax="480" aria-valuenow="260" tabindex="0" title="<?php esc_attr_e( 'Drag to resize · double-click to reset · arrow keys to adjust', 'lieve-builder' ); ?>"></div>
 			<div class="lieve-panel-resizer" data-resize-panel="right" role="separator" aria-orientation="vertical" aria-label="<?php esc_attr_e( 'Resize Element Properties panel', 'lieve-builder' ); ?>" aria-controls="lieve-right-panel" aria-valuemin="320" aria-valuemax="560" aria-valuenow="360" tabindex="0" title="<?php esc_attr_e( 'Drag to resize · double-click to reset · arrow keys to adjust', 'lieve-builder' ); ?>"></div>
 		</div>
-		<footer class="lieve-workspace-footer"><span id="lieve-save-status" role="status"><?php esc_html_e( 'All changes saved', 'lieve-builder' ); ?></span><nav id="lieve-element-breadcrumb" aria-label="<?php esc_attr_e( 'Selected element path', 'lieve-builder' ); ?>"></nav><span id="lieve-element-total">0 elements</span></footer>
 		<div id="lieve-toast" class="lieve-toast" role="status" aria-live="polite" aria-atomic="true" hidden><div><strong data-toast-title hidden><?php esc_html_e( 'Action needed', 'lieve-builder' ); ?></strong><span data-toast-message></span></div><button type="button" data-toast-dismiss aria-label="<?php esc_attr_e( 'Dismiss message', 'lieve-builder' ); ?>" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
 
 		<?php if ( $is_template ) { lieve_render_conditions_modal( true ); } ?>

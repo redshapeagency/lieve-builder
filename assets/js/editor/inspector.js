@@ -361,7 +361,7 @@
 		lieveContext.popupPanelOpen = false;
 		if ( ! lieveContext.editingClass() ) { lieveContext.activeClassId = null; }
 		if ( ! node ) {
-			lieveContext.inspector.innerHTML = '<div class="lieve-inspector-heading"><strong>Element properties</strong></div><div class="lieve-inspector-empty">' + lieveContext.elementIcon( 'container' ) + '<strong>A place for every detail</strong><span>Select an element on the canvas or in Structure to edit its content and style.</span></div>';
+			lieveContext.inspector.innerHTML = '<div class="lieve-inspector-heading"><strong>Element properties</strong></div><div class="lieve-inspector-empty">' + lieveContext.elementIcon( 'container' ) + '<strong>No element selected</strong><span>Select an element on the canvas or in Structure to edit its properties.</span></div>';
 			return;
 		}
 		const motionChoices = lieveContext.motionEditor?.choices() || {}; lieveContext.motionChoicesSnapshot = JSON.stringify( motionChoices );
@@ -376,10 +376,11 @@
 			markupControls += lieveContext.customAttributesControl( node );
 		} else { markupControls = lieveContext.renderStylePanel( node ); }
 
+		const tabIcons = { content: 'Content', style: 'Style', markup: 'CSS', interact: 'Interaction', motion: 'Motion', condition: 'Condition' };
 		const elementTitle = props.editorLabel || lieveContext.labels[ node.type ] || node.type;
 		const identityTitle = lieveContext.identityEnabled( props, 'outputHtmlId' ) ? '#' + lieveContext.styles.elementHtmlId( node ) : 'HTML ID output off';
 		lieveContext.inspector.innerHTML = '<div class="lieve-inspector-heading"><span class="lieve-inspector-symbol">' + lieveContext.elementIcon( node.type ) + '</span><div><strong title="' + lieveContext.escapeHtml( elementTitle ) + '">' + lieveContext.escapeHtml( elementTitle ) + '</strong><span data-element-html-id title="' + lieveContext.escapeHtml( identityTitle ) + '">' + lieveContext.escapeHtml( identityTitle ) + '</span><span data-element-class-list aria-label="Assigned classes">' + lieveContext.elementClassSummary( node ) + '</span></div><button type="button" data-element-menu aria-label="Element actions" title="Element actions"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button></div>' +
-			'<div class="lieve-workspace-tabs lieve-inspector-tabs" role="tablist" aria-label="Element settings">' + [ 'content', 'style', 'markup', 'interact', 'motion', 'condition' ].map( name => '<button id="lieve-' + name + '-tab" type="button" role="tab" data-inspector-tab="' + name + '" aria-controls="lieve-' + name + '-panel" tabindex="' + ( lieveContext.inspectorTab === name ? 0 : -1 ) + '" aria-selected="' + ( lieveContext.inspectorTab === name ) + '">' + name[0].toUpperCase() + name.slice( 1 ) + '</button>' ).join( '' ) + '</div>' +
+			'<div class="lieve-workspace-tabs lieve-inspector-tabs" role="tablist" aria-label="Element settings">' + [ 'content', 'style', 'markup', 'interact', 'motion', 'condition' ].map( name => '<button id="lieve-' + name + '-tab" type="button" role="tab" data-inspector-tab="' + name + '" aria-controls="lieve-' + name + '-panel" tabindex="' + ( lieveContext.inspectorTab === name ? 0 : -1 ) + '" aria-selected="' + ( lieveContext.inspectorTab === name ) + '">' + lieveContext.styleCategoryIcon( tabIcons[ name ] ) + '<span>' + name[0].toUpperCase() + name.slice( 1 ) + '</span></button>' ).join( '' ) + '</div>' +
 			inspectorContextMarkup( node, lieveContext.inspectorTab === 'style' ) + '<div id="lieve-content-panel" class="lieve-inspector-section" role="tabpanel" aria-labelledby="lieve-content-tab" data-inspector-section="content"' + ( lieveContext.inspectorTab !== 'content' ? ' hidden' : '' ) + '>' + contentControls + '</div>' +
 			'<div id="lieve-style-panel" class="lieve-inspector-section" role="tabpanel" aria-labelledby="lieve-style-tab" data-inspector-section="style"' + ( lieveContext.inspectorTab !== 'style' ? ' hidden' : '' ) + '>' +
 			lieveContext.renderStylePanel( node ) + '</div><div id="lieve-markup-panel" class="lieve-inspector-section" role="tabpanel" aria-labelledby="lieve-markup-tab" data-inspector-section="markup"' + ( lieveContext.inspectorTab !== 'markup' ? ' hidden' : '' ) + '>' + markupControls + '</div><div id="lieve-interact-panel" class="lieve-inspector-section" role="tabpanel" aria-labelledby="lieve-interact-tab" data-inspector-section="interact"' + ( lieveContext.inspectorTab !== 'interact' ? ' hidden' : '' ) + '>' + ( window.LieveInteractEditor?.markup( node, interactionElementChoices(), lieveContext.config.popupChoices || {} ) || '' ) + '</div>';
@@ -516,7 +517,7 @@
 			const frame = window.wp.media( { title: 'Choose gallery images', button: { text: 'Add images' }, library: { type: 'image' }, multiple: true } );
 			frame.on( 'select', () => editItems( rows => { frame.state().get( 'selection' ).toJSON().slice( 0, Math.max( 0, 100 - rows.length ) ).forEach( item => rows.push( [ item.url, item.caption || '', item.alt || '', '', String( item.id ) ] ) ); } ) ); frame.open();
 		} );
-		lieveContext.inspector.querySelector( '[data-element-menu]' )?.addEventListener( 'click', ( event ) => { if ( ! isCurrent() ) { return; } const rect = event.currentTarget.getBoundingClientRect(); lieveContext.openContextMenu( node.id, rect.left, rect.bottom + 6 ); } );
+		lieveContext.inspector.querySelector( '[data-element-menu]' )?.addEventListener( 'click', ( event ) => { if ( ! isCurrent() ) { return; } const rect = event.currentTarget.getBoundingClientRect(); lieveContext.openContextMenu( node.id, rect.left, rect.bottom + 6, null, { keyboard: event.detail === 0 } ); } );
 		refreshInspectorIndicators();
 	}
 

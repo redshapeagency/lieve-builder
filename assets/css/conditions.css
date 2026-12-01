@@ -365,6 +365,9 @@
 .lieve-popup-opening-control > select { width: 100%; }
 .lieve-popup-opening > p { margin: 0; max-width: 70ch; color: var(--lieve-popup-muted); font-size: 12px; line-height: 1.6; }
 .lieve-popup-select-layer.lieve-ds { position: relative; z-index: 100010; display: block; min-height: 0; background: transparent; }
+/* A dialog's choice menus float above its scrollable content without taking a flex slot. */
+.lieve-conditions-popup > .lieve-popup-select-layer.lieve-ds { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.lieve-conditions-popup > .lieve-popup-select-layer .lieve-ds-select-menu { pointer-events: auto; }
 
 .lieve-condition-toolbar {
 	display: flex;

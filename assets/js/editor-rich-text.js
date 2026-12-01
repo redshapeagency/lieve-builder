@@ -9,6 +9,7 @@
 		const quickLabels = { strong: 'Bold', em: 'Italic', link: 'Insert link', block: 'Blockquote', del: 'Strikethrough', ins: 'Inserted text', img: 'Insert image', ul: 'Bulleted list', ol: 'Numbered list', li: 'List item', code: 'Code', close: 'Close tags' };
 		const portalStyles = new Map( tokens.map( key => [ key, document.body.style.getPropertyValue( '--lieve-rich-' + key ) ] ) );
 		let editor = null, modeTabs = null, destroyed = false, syncing = false, initialized = false, bound = null, lastWritten = textarea.value;
+		let requestedMode = null;
 		function emit( value ) {
 			if ( destroyed || ! isCurrent() || ! textarea.isConnected || value === lastWritten ) { return; }
 			lastWritten = value; textarea.value = value; syncing = true;
@@ -68,7 +69,11 @@
 		}
 		function switchClick( event ) {
 			const button = event.target.closest?.( '.wp-switch-editor' ); if ( ! button ) { return; }
-			event.preventDefault(); event.stopImmediatePropagation(); switchMode( button.classList.contains( 'switch-html' ) ? 'html' : 'visual' );
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			const mode = button.classList.contains( 'switch-html' ) ? 'html' : 'visual';
+			if ( ! initialized ) { requestedMode = mode; return; }
+			switchMode( mode );
 		}
 		function capture() {
 			const html = ! editor || editor.isHidden(), focused = html ? document.activeElement === textarea : document.activeElement === editor.iframeElement;
@@ -134,6 +139,7 @@
 							instance.addShortcut( 'meta+s', 'Save page', () => { if ( ! destroyed && isCurrent() ) { flush(); onSave?.(); } } );
 							instance.addShortcut( 'ctrl+s', 'Save page', () => { if ( ! destroyed && isCurrent() ) { flush(); onSave?.(); } } );
 							restoreView();
+							if ( requestedMode ) { switchMode( requestedMode ); requestedMode = null; }
 						} );
 						instance.on( 'input change compositionend Undo Redo', writeVisual );
 						instance.on( 'blur', flush );

@@ -59,6 +59,7 @@
 .lieve-rich-binding p, .lieve-rich-status { margin: 8px 0 0; color: var(--lv-text-2); font: 12px/1.6 var(--lv-font-ui); }
 /* TinyMCE's portaled UI is outside the sidebar; never target native WordPress screens. */
 body.admin_page_lieve-builder :is(.mce-floatpanel, .mce-tooltip, #wp-link-wrap) { z-index: 100160; font-family: var(--lieve-rich-font-ui,system-ui); }
+body.admin_page_lieve-builder:has(#lieve-inspector-content .lieve-rich-text) .mce-tooltip { display: none !important; }
 body.admin_page_lieve-builder .mce-floatpanel { border-color: var(--lieve-rich-border,#e6e8ec); border-radius: 8px; background: var(--lieve-rich-surface,#fff); color: var(--lieve-rich-text,#262c38); }
 body.admin_page_lieve-builder .mce-floatpanel :is(.mce-text, label) { color: inherit; font-family: var(--lieve-rich-font-ui,system-ui); }
 body.admin_page_lieve-builder .mce-floatpanel .mce-ico { color: inherit; }

@@ -293,6 +293,9 @@
 		listen( frame.contentWindow, 'blur', away ); listen( frame.contentWindow, 'focus', returned );
 		listen( document, 'visibilitychange', () => { if ( document.visibilityState === 'hidden' ) { wasAway = true; } else { returned(); } } );
 		let width = Number.isInteger( initialWidth ) && initialWidth >= 240 && initialWidth <= 7680 ? initialWidth : 1279; let scale = 1; let zoom = 'fit';
+		const motion = window.matchMedia?.( '(prefers-reduced-motion: no-preference)' );
+		let targetWidth = width;
+		let widthFrame = 0;
 		function scroll( input, target = canvas ) {
 			if ( destroyed || suspended || ! input || input.defaultPrevented || input.ctrlKey || input.metaKey ) { return false; }
 			const mode = input.deltaMode ?? 0, x = input.deltaX ?? 0, y = input.deltaY ?? 0;
@@ -333,8 +336,33 @@
 			host.style.width = width * scale + 'px'; host.style.height = ( zoom === 'fit' ? height : viewportHeight * scale ) + 'px';
 			frame.style.width = width + 'px'; frame.style.height = viewportHeight + 'px';
 			frame.style.transform = 'scale(' + scale + ')';
-			if ( zoomSelect ) { const fitOption = zoomSelect.querySelector( '[value="fit"]' ); if ( fitOption ) { fitOption.textContent = 'Fit · ' + Math.max( 1, Math.round( fitScale * 100 ) ) + '%'; } zoomSelect.value = zoom; }
+			if ( zoomSelect ) {
+				const fitOption = zoomSelect.querySelector( '[value="fit"]' );
+				const label = 'Fit · ' + Math.max( 1, Math.round( fitScale * 100 ) ) + '%';
+				if ( fitOption && fitOption.textContent !== label ) { fitOption.textContent = label; }
+				if ( zoomSelect.value !== zoom ) { zoomSelect.value = zoom; }
+			}
 			frame.dataset.zoomMode = zoom; frame.dataset.viewportWidth = String( width ); frame.dataset.previewScale = String( scale ); zoomListeners.forEach( listener => listener() ); onResize();
+		}
+		function stopWidthAnimation() {
+			if ( widthFrame ) { window.cancelAnimationFrame( widthFrame ); widthFrame = 0; }
+		}
+		function resize( next, { animate = false } = {} ) {
+			if ( destroyed || ! Number.isInteger( next ) || next < 240 || next > 7680 ) { return; }
+			if ( animate && widthFrame && next === targetWidth ) { return; }
+			stopWidthAnimation();
+			targetWidth = next;
+			if ( ! animate || ! revealed || suspended || ! motion?.matches || width === next ) { width = next; layout(); return; }
+			const startWidth = width;
+			const start = window.performance.now();
+			// Move the actual viewport so responsive CSS and canvas hit-testing agree.
+			function step( time ) {
+				const progress = motion.matches ? Math.min( 1, Math.max( 0, ( time - start ) / 230 ) ) : 1;
+				width = progress === 1 ? targetWidth : startWidth + ( targetWidth - startWidth ) * ( 1 - Math.pow( 1 - progress, 4 ) );
+				widthFrame = progress < 1 ? window.requestAnimationFrame( step ) : 0;
+				layout();
+			}
+			widthFrame = window.requestAnimationFrame( step );
 		}
 		function setZoom( next ) {
 			if ( destroyed || suspended ) { return false; }
@@ -385,6 +413,7 @@
 		}
 		function destroy() {
 			if ( destroyed ) { return; } destroyed = true; generation++;
+			stopWidthAnimation();
 			cssAbort?.abort(); cssAbort = null; cssService?.destroy();
 			listeners.splice( 0 ).forEach( remove => remove() ); returnTimers.forEach( timer => window.clearTimeout( timer ) ); returnTimers.clear();
 			observer?.disconnect(); appearance?.disconnect(); ownership?.disconnect(); scrollers.delete( doc );
@@ -402,6 +431,7 @@
 			listen( window, 'pagehide', event => {
 				if ( ! event.persisted ) { destroy(); return; }
 				suspended = true; generation++; if ( ! stylesReady ) { cssAbort?.abort(); }
+				stopWidthAnimation(); width = targetWidth;
 				returnTimers.forEach( timer => window.clearTimeout( timer ) ); returnTimers.clear();
 			} );
 			listen( window, 'pageshow', event => {
@@ -422,7 +452,7 @@
 			markContentReady() { if ( ! destroyed ) { contentReady = true; reveal(); } },
 			onReturn( listener ) { if ( ! destroyed ) { returnListeners.add( listener ); } },
 			setZoom, onZoomChange( listener ) { if ( ! destroyed ) { zoomListeners.add( listener ); } },
-			resize( next ) { if ( Number.isInteger( next ) && next >= 240 && next <= 7680 ) { width = next; layout(); } },
+			resize,
 			toParent( rect ) {
 				const origin = frame.getBoundingClientRect();
 				const left = origin.left + rect.left * scale; const top = origin.top + rect.top * scale;
@@ -451,11 +481,13 @@
 	function createInteractionCommands( { controller, context, cancelDrag = () => {} } ) {
 		let controls = controller.canvasControls(), surface, resolveAt, validViewport, unsubscribe, bar, pending = null, state = 'created';
 		let listeners = [], buttons = new Map(), seen = new WeakSet(), epoch = 0, menuOwner = null, menuElement = null, observer = null;
+		let emptyAdd = null;
 		const measurements = [], counters = { activations: 0, denials: 0, menus: 0, focus: 0 };
 		const sample = ( kind, start ) => { if ( measurements.length < 2000 ) { measurements.push( { kind, ms: performance.now() - start } ); } };
 		const active = () => state === 'mounted' && validViewport() && surface.isConnected;
 		const once = event => { if ( ! active() || ! event?.isTrusted || seen.has( event ) ) { return false; } seen.add( event ); return true; };
 		function listen( target, type, callback, options ) { target.addEventListener( type, callback, options ); listeners.push( () => target.removeEventListener( type, callback, options ) ); }
+		function clearAddHover() { surface.removeAttribute( 'data-canvas-empty-add-hover' ); }
 		function focus( target = surface ) { if ( active() && target?.isConnected ) { const start = performance.now(); target.focus( { preventScroll: true } ); counters.focus++; sample( 'focus', start ); } }
 		function closeMenu( restore = false ) { if ( context.contextReturnFocus === surface || bar?.contains( context.contextReturnFocus ) ) { context.closeContextMenu( restore ); } menuOwner = null; }
 		function currentMenu() { const start = performance.now(), current = menuOwner && menuOwner.model === context.state.document && controller.canvasIdentity().resolve( menuOwner.element ).identity?.instance === menuOwner.instance; sample( 'menu-validation', start ); return current; }
@@ -471,6 +503,8 @@
 				const position = left.element.compareDocumentPosition( right.element );
 				return position & 4 ? -1 : position & 2 ? 1 : 0;
 			} ), keep = new Set( entries.map( entry => entry.ticket ) ), ordered = new Map();
+			const nextEmptyAdd = entries.find( entry => entry.kind === 'empty-add' && ! entry.disabled )?.ticket ?? null;
+			if ( nextEmptyAdd !== emptyAdd ) { emptyAdd = nextEmptyAdd; clearAddHover(); }
 			// A preview elsewhere in the canvas may arrive between press and click.
 			if ( pending && ! entries.some( entry => entry.ticket === pending.ticket && ! entry.disabled ) ) { pending = null; }
 			for ( const [ ticket, button ] of buttons ) { if ( ! keep.has( ticket ) ) { const focused = document.activeElement === button; button.remove(); buttons.delete( ticket ); if ( focused ) { focus(); } } }
@@ -541,7 +575,7 @@
 			pending = null; cancelDrag(); event.preventDefault();
 			const identity = hit?.element && controller.canvasIdentity().resolve( hit.element ), id = identity?.identity?.selectId;
 			if ( ! [ 'resolved', 'opaque' ].includes( identity?.status ) || ! id || ! context.findNode( context.state.document.children, id ) || ! once( event ) ) { closeMenu(); counters.denials++; return; }
-			const start = performance.now(); context.openContextMenu( id, x, y, hit.element ); context.contextReturnFocus = surface;
+			const start = performance.now(); context.openContextMenu( id, x, y, hit.element, { keyboard: event.type === 'keydown' } ); context.contextReturnFocus = surface;
 			menuOwner = { element: hit.element, instance: identity.identity.instance, model: context.state.document }; counters.menus++; sample( 'context-menu', start );
 			if ( menuElement !== context.contextMenu ) {
 				menuElement = context.contextMenu; listen( menuElement, 'click', guardMenuAction, true ); listen( menuElement, 'keydown', guardMenuAction, true );
@@ -549,8 +583,14 @@
 		}
 		function attach() {
 			listen( surface, 'contextmenu', contextMenu ); listen( surface, 'keydown', contextMenu );
-			listen( surface, 'pointermove', event => { if ( pending && Math.hypot( event.clientX - pending.x, event.clientY - pending.y ) > 5 ) { pending = null; } } );
-			listen( surface, 'pointercancel', () => { pending = null; } );
+			listen( surface, 'pointermove', event => {
+				if ( pending && Math.hypot( event.clientX - pending.x, event.clientY - pending.y ) > 5 ) { pending = null; }
+				if ( ! emptyAdd || ! event.isTrusted || event.pointerType !== 'mouse' ) { return; }
+				// The parent surface receives the pointer. Mirror the registered button's cursor there.
+				const hovering = event.target === surface && controls.resolve( resolveAt( event.clientX, event.clientY ).element ) === emptyAdd;
+				surface.toggleAttribute( 'data-canvas-empty-add-hover', hovering );
+			} );
+			listen( surface, 'pointercancel', () => { pending = null; clearAddHover(); } );
 			listen( surface, 'focusin', event => { if ( bar.contains( event.target ) ) { bar.style.opacity = '1'; bar.style.pointerEvents = 'auto'; } } );
 			listen( surface, 'focusout', event => { if ( ! bar.contains( event.relatedTarget ) ) { bar.style.opacity = '0'; bar.style.pointerEvents = 'none'; } } );
 			listen( bar, 'keydown', event => {
@@ -565,11 +605,11 @@
 				event.preventDefault(); if ( activate( peers[next].ticket, event ) ) { focus( buttons.get( peers[next].ticket ) ); }
 			} );
 			listen( document, 'click', () => { if ( menuOwner && context.contextReturnFocus === surface && context.contextMenu?.hidden ) { if ( document.activeElement === document.body || context.contextMenu.contains( document.activeElement ) ) { focus(); } menuOwner = null; } } );
-			listen( window, 'blur', () => { pending = null; closeMenu(); } );
+			listen( window, 'blur', () => { pending = null; clearAddHover(); closeMenu(); } );
 			listen( document, 'pointerdown', event => { if ( ! event.isTrusted ) { return; } if ( ! surface.contains( event.target ) ) { pending = null; } if ( ! context.contextMenu?.contains( event.target ) ) { closeMenu(); } } );
 			unsubscribe = controls.subscribe( sync ); sync();
 		}
-		function suspend() { if ( state !== 'mounted' ) { return false; } closeMenu(); state = 'suspended'; epoch++; pending = null; menuElement = null; unsubscribe?.(); unsubscribe = null; listeners.splice( 0 ).forEach( remove => remove() ); bar.hidden = true; bar.style.display = 'none'; buttons.forEach( button => { button.tabIndex = -1; } ); return true; }
+		function suspend() { if ( state !== 'mounted' ) { return false; } closeMenu(); state = 'suspended'; epoch++; pending = null; menuElement = null; clearAddHover(); unsubscribe?.(); unsubscribe = null; listeners.splice( 0 ).forEach( remove => remove() ); bar.hidden = true; bar.style.display = 'none'; buttons.forEach( button => { button.tabIndex = -1; } ); return true; }
 		function resume() { if ( state !== 'suspended' || ! validViewport() ) { return false; } state = 'mounted'; epoch++; buttons.forEach( button => { button.tabIndex = 0; } ); attach(); return true; }
 		function destroy() { if ( state === 'destroyed' ) { return; } suspend(); state = 'destroyed'; epoch++; pending = null; observer?.disconnect(); observer = null; if ( context.contextReturnFocus === surface || bar?.contains( context.contextReturnFocus ) ) { context.contextReturnFocus = null; } bar?.remove(); buttons.clear(); controls?.destroy(); surface = resolveAt = validViewport = unsubscribe = bar = controls = controller = context = null; }
 		return Object.freeze( {
@@ -584,10 +624,11 @@
 				}
 				return true;
 			}, pointerDown, click, owns: target => Boolean( bar?.contains( target ) ), cancel() { pending = null; }, suspend, resume, destroy,
+			isPreviewControl: element => Boolean( controls?.resolve( element ) ),
 			stats() { return { ...counters, state, listeners: listeners.length, observers: observer ? 1 : 0, buttons: buttons.size, pending: Boolean( pending ), measurements: measurements.slice(), controls: controls?.stats() || null }; },
 		} );
 	}
-	function createInputAdapter( { viewport, controller, onOutline = () => {}, onError = () => {}, drag = null, commands = null, portals = null } ) {
+	function createInputAdapter( { viewport, controller, onOutline = () => {}, onError = () => {}, onEditText = null, drag = null, commands = null, portals = null } ) {
 		let frame = viewport?.frame, doc = viewport?.document, canvas = viewport?.canvas;
 		let stage = viewport?.stage, host = frame?.parentElement, surface = null, state = 'created';
 		let outlineFrame = 0, epoch = 0, resumeAfterPageShow = false;
@@ -668,6 +709,7 @@
 			if ( nativeMouse ) { diagnostics.nativeMouseRestorations++; }
 			if ( commands?.owns( event.target ) ) { return; }
 			const started = performance.now(), resolved = commands ? resolveAt( event.clientX, event.clientY ) : null;
+			surface.dataset.canvasPointerFocus = '';
 			if ( commands?.pointerDown( event, resolved ) ) { return; }
 			const hit = commands ? selectable( resolved ) ? { ...resolved, id: resolved.status === 'canvas' ? null : resolved.identity.identity.selectId } : null : hitTest( event.clientX, event.clientY ); if ( ! hit ) { return; }
 			try {
@@ -690,10 +732,22 @@
 		function pageShow( event ) { if ( event.persisted && resumeAfterPageShow ) { resumeAfterPageShow = false; resume(); } }
 		function attachInputs() {
 			listen( inputListeners, surface, 'pointerdown', pointerDown );
+			for ( const eventName of [ 'keydown', 'blur' ] ) {
+				listen( inputListeners, surface, eventName, event => { if ( event.isTrusted ) { delete surface.dataset.canvasPointerFocus; } } );
+			}
 			if ( drag?.nativeMouseDown ) {
 				listen( inputListeners, surface, 'mousedown', event => { if ( ! commands?.owns( event.target ) && drag.nativeMouseDown( event ) ) { pointerDown( event, true ); } } );
 			}
 			listen( inputListeners, surface, 'wheel', wheel, { passive: false } );
+			if ( onEditText ) {
+				listen( inputListeners, surface, 'dblclick', event => {
+					if ( ! event.isTrusted || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || commands?.owns( event.target ) ) { return; }
+					const hit = hitTest( event.clientX, event.clientY );
+					if ( ! hit?.id || commands?.isPreviewControl( hit.element ) ) { return; }
+					onOutline();
+					if ( onEditText( hit.element ) ) { drag?.cancel( 'text-edit' ); event.preventDefault(); }
+				} );
+			}
 			listen( inputListeners, surface, 'click', event => {
 				// A completing pointer click belongs to DnD. A later native keyboard
 				// activation belongs to the exact focused proxy and still validates its
@@ -732,7 +786,7 @@
 		function suspend() {
 			resumeAfterPageShow = false;
 			if ( state !== 'mounted' ) { return false; }
-			state = 'suspended'; epoch++; drag?.suspend(); commands?.suspend(); portals?.suspend(); clear( inputListeners ); window.cancelAnimationFrame( outlineFrame ); outlineFrame = 0; return true;
+			state = 'suspended'; epoch++; delete surface.dataset.canvasPointerFocus; drag?.suspend(); commands?.suspend(); portals?.suspend(); clear( inputListeners ); window.cancelAnimationFrame( outlineFrame ); outlineFrame = 0; return true;
 		}
 		function resume() {
 			if ( state !== 'suspended' ) { return state === 'mounted'; }
@@ -746,7 +800,7 @@
 			window.cancelAnimationFrame( outlineFrame ); outlineFrame = 0; drag?.destroy(); commands?.destroy(); portals?.destroy(); drag = commands = portals = null; clear( inputListeners ); clear( lifecycleListeners );
 			if ( inputOwners.get( frame ) === lease ) { inputOwners.delete( frame ); }
 			if ( surface ) { keyboardOwners.set( surface, false ); } // Weak terminal tombstone, no retained callback/model.
-			surface?.remove(); surface = frame = doc = canvas = stage = host = viewport = controller = onOutline = onError = null;
+			surface?.remove(); surface = frame = doc = canvas = stage = host = viewport = controller = onOutline = onError = onEditText = null;
 		}
 		return Object.freeze( { mount, resolveAt, hitTest, suspend, resume, destroy,
 			stats() { return JSON.parse( JSON.stringify( { ...diagnostics, state, listeners: inputListeners.length + lifecycleListeners.length, inputListeners: inputListeners.length, lifecycleListeners: lifecycleListeners.length, framesActive: outlineFrame ? 1 : 0, surfaces: surface ? 1 : 0 } ) ); },

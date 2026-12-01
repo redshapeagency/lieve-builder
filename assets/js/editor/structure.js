@@ -35,7 +35,7 @@
 		if ( lieveContext.treeRename?.id === id && lieveContext.treeRename.input.isConnected && lieveContext.treeRename.current?.() !== false ) { lieveContext.treeRename.input.focus(); return; }
 		lieveContext.treeRename?.finish( true );
 		lieveContext.selectElement( id ); lieveContext.showWorkspacePanel( 'structure' );
-		if ( window.matchMedia( '(max-width: 900px)' ).matches ) { lieveContext.closeDrawers(); lieveContext.app.dataset.drawer = 'elements'; document.querySelector( '[data-toggle-drawer="elements"]' )?.setAttribute( 'aria-expanded', 'true' ); }
+		if ( window.matchMedia( '(max-width: 900px)' ).matches ) { lieveContext.closeDrawers(); lieveContext.setDrawer( 'elements' ); document.querySelector( '[data-toggle-drawer="elements"]' )?.setAttribute( 'aria-expanded', 'true' ); }
 		const node = lieveContext.findNode( lieveContext.state.document.children, id ); const row = lieveContext.structure.querySelector( '.lieve-tree-row[data-id="' + window.CSS.escape( id ) + '"]' );
 		if ( ! node || ! row ) { return; }
 		const model = lieveContext.state.document, current = () => lieveContext.state.document === model && lieveContext.findNode( model.children, id ) === node;
@@ -386,9 +386,10 @@
 		lieveContext.structure.querySelector( '.lieve-tree-row[data-id="' + window.CSS.escape( next ) + '"]' )?.scrollIntoView( { block: 'nearest' } );
 	}
 
-	function renderTreeBranch( nodes, depth, fragment, ancestors = [], parentId = null, dragPath = [] ) {
+	function renderTreeBranch( nodes, depth, fragment, ancestors = [], parentId = null, dragPath = [], start = 0, end = nodes.length ) {
 		if ( structureDisposed ) { return; }
-		nodes.forEach( ( node, index ) => {
+		for ( let index = start; index < end; index++ ) {
+			const node = nodes[ index ];
 			const branch = document.createElement( 'div' ); branch.className = 'lieve-tree-branch';
 			branch.dataset.id = node.id; branch.dataset.parentId = parentId || ''; branch.dataset.depth = depth;
 			const row = document.createElement( 'div' );
@@ -401,7 +402,7 @@
 			row.dataset.depth = depth;
 			row.style.setProperty( '--lv-tree-depth', depth );
 			row.draggable = true;
-			row.tabIndex = 0;
+			row.tabIndex = lieveContext.state.selectedId === node.id ? 0 : -1;
 			row.setAttribute( 'role', 'treeitem' ); row.setAttribute( 'aria-level', depth + 1 );
 			row.setAttribute( 'aria-selected', String( lieveContext.state.selectedId === node.id ) );
 			row.setAttribute( 'aria-posinset', index + 1 ); row.setAttribute( 'aria-setsize', nodes.length );
@@ -486,7 +487,7 @@
 			actions.addEventListener( 'pointerdown', ( event ) => { if ( rejectStaleRow( event ) ) { return; } if ( lieveContext.treeRename && event.button === 0 ) { event.preventDefault(); } } );
 			actions.addEventListener( 'click', ( event ) => {
 				if ( rejectStaleRow( event ) ) { return; }
-				event.stopPropagation(); const bounds = actions.getBoundingClientRect(); lieveContext.openContextMenu( node.id, bounds.right, bounds.bottom );
+				event.stopPropagation(); const bounds = actions.getBoundingClientRect(); lieveContext.openContextMenu( node.id, bounds.right, bounds.bottom, null, { keyboard: event.detail === 0 } );
 				lieveContext.contextReturnFocus = lieveContext.structure.querySelector( '.lieve-tree-row[data-id="' + window.CSS.escape( node.id ) + '"] .lieve-tree-actions' );
 			} );
 			row.appendChild( actions );
@@ -569,23 +570,82 @@
 				const children = document.createElement( 'div' ); children.className = 'lieve-tree-children'; children.setAttribute( 'role', 'group' ); branch.appendChild( children );
 				renderTreeBranch( node.children, depth + 1, children, [ ...ancestors, index < nodes.length - 1 ], node.id, sourcePath );
 			}
-		} );
+		}
 	}
 
-	function renderStructure( force = false ) {
+	function captureTreeShape() {
+		const shape = [];
+		const capture = nodes => nodes.forEach( ( node, index ) => {
+			shape.push( { node, nodes, index, length: nodes.length, id: node.id, type: node.type, children: node.children, count: node.children?.length || 0, name: node.props?.editorLabel || lieveContext.labels[ node.type ] || node.type, nestable: lieveContext.canNest( node.type ), collapsed: lieveContext.state.collapsedIds.has( node.id ) } );
+			if ( node.children?.length ) { capture( node.children ); }
+		} );
+		capture( lieveContext.state.document.children );
+		return shape;
+	}
+
+	function matchesTreeItem( item, insertedNodes = null, insertedAt = 0 ) {
+		const sameList = item.nodes === insertedNodes;
+		const index = item.index + Number( sameList && item.index >= insertedAt );
+		const count = item.count + Number( Boolean( insertedNodes && item.children === insertedNodes ) );
+		return item.nodes.length === item.length + Number( sameList ) && item.nodes[ index ] === item.node && item.node.id === item.id && item.node.type === item.type && item.node.children === item.children && ( item.children?.length || 0 ) === count &&
+			( item.node.props?.editorLabel || lieveContext.labels[ item.node.type ] || item.node.type ) === item.name && lieveContext.canNest( item.node.type ) === item.nestable && lieveContext.state.collapsedIds.has( item.id ) === item.collapsed;
+	}
+
+	function projectDuplicate( { source, copy } ) {
+		const original = treeRows.get( source.id );
+		const edge = original?.path.at( -1 );
+		if ( ! edge || edge.node !== source || ! copy || ! original.current() ) { return null; }
+		const { nodes, index } = edge;
+		const insertedAt = index + 1;
+		if ( nodes[ insertedAt ] !== copy || ! treeProjection.shape.every( item => matchesTreeItem( item, nodes, insertedAt ) ) ) { return null; }
+
+		const siblings = nodes.filter( node => node !== copy ).map( node => treeRows.get( node.id ) );
+		const host = original.parent;
+		if ( ! host || host.children.length !== siblings.length || siblings.some( ( item, at ) => item?.branch !== host.children[ at ] ) ) { return null; }
+		const shape = captureTreeShape();
+		if ( new Set( shape.map( item => item.id ) ).size !== shape.length ) { return null; }
+
+		// Rebase the exact model edges shared by shifted rows and their descendants.
+		// Other mutations and stale or detached rows use the full render below.
+		for ( let at = insertedAt; at < siblings.length; at++ ) { siblings[ at ].path.at( -1 ).index = at + 1; }
+		if ( ! Array.from( treeRows.values() ).every( item => item.current() && item.branch.parentNode === item.parent ) ) { return null; }
+
+		const ancestors = original.path.slice( 0, -1 );
+		const depth = ancestors.length;
+		const parent = ancestors.at( -1 )?.node;
+		const fragment = document.createDocumentFragment();
+		renderTreeBranch( nodes, depth, fragment, ancestors.map( link => link.index < link.nodes.length - 1 ), parent?.id, ancestors, insertedAt, insertedAt + 1 );
+		original.branch.after( fragment );
+		siblings.forEach( ( item, at ) => {
+			item.row.setAttribute( 'aria-setsize', nodes.length );
+			if ( at >= insertedAt ) { item.row.setAttribute( 'aria-posinset', at + 2 ); }
+		} );
+		if ( depth && insertedAt === nodes.length - 1 ) {
+			original.row.querySelector( '.lieve-tree-guide.is-last' )?.classList.remove( 'is-last' );
+			original.branch.querySelectorAll( '.lieve-tree-children .lieve-tree-guides' ).forEach( guides => guides.children[ depth - 1 ]?.classList.add( 'is-continuation' ) );
+		}
+		if ( parent ) {
+			const count = treeRows.get( parent.id )?.row.querySelector( '.lieve-tree-count' );
+			if ( count ) { count.textContent = nodes.length; count.title = nodes.length + ' child elements'; }
+		}
+		treeRows.forEach( item => { item.parent ??= item.branch.parentNode; } );
+		treeProjection.shape = shape;
+		return treeRows.get( copy.id ).row;
+	}
+
+	function renderStructure( force = false, duplication = null ) {
 		if ( structureDisposed ) { return; }
 		// Compare exact canonical references and the complete presentation shape,
 		// including hidden descendants. No JSON snapshot, DOM identity inference,
 		// recursive findNode per row, or mutation of document/history is needed.
-		const sameTree = treeProjection && treeProjection.model === lieveContext.state.document && treeProjection.roots === lieveContext.state.document.children && treeProjection.shape.every( item =>
-			item.nodes.length === item.length && item.nodes[ item.index ] === item.node && item.node.id === item.id && item.node.type === item.type && item.node.children === item.children && ( item.children?.length || 0 ) === item.count &&
-			( item.node.props?.editorLabel || lieveContext.labels[ item.node.type ] || item.node.type ) === item.name && lieveContext.canNest( item.node.type ) === item.nestable && lieveContext.state.collapsedIds.has( item.id ) === item.collapsed
-		) && Array.from( treeRows.values() ).every( item => item.current() && item.branch.parentNode === item.parent );
 		// Legacy child-document callbacks can leave Firefox's native focus scope
 		// stuck in the composition frame when its active parent controls survive.
 		// Preserve the existing full-render/focus contract for that exact owned
 		// frame; parent-owned input and Structure keyboard keep the delta path.
-		if ( ! force && sameTree && document.activeElement !== lieveContext.viewport?.frame && ! lieveContext.treeRename && ! lieveContext.state.draggingId && ! lieveContext.treeDragPreview && ! lieveContext.treeDropPlaceholder && ! lieveContext.treeScrollFrame && ! lieveContext.treeHoverTimer && ! lieveContext.treeDragPointer && ! lieveContext.structure.classList.contains( 'is-dragging' ) ) {
+		const reusable = ! force && treeProjection && treeProjection.model === lieveContext.state.document && treeProjection.roots === lieveContext.state.document.children &&
+			document.activeElement !== lieveContext.viewport?.frame && ! lieveContext.treeRename && ! lieveContext.state.draggingId && ! lieveContext.treeDragPreview && ! lieveContext.treeDropPlaceholder && ! lieveContext.treeScrollFrame && ! lieveContext.treeHoverTimer && ! lieveContext.treeDragPointer && ! lieveContext.structure.classList.contains( 'is-dragging' );
+		const added = reusable && duplication && ! nativeTreeSource && ! nativeTreeOwner && ! legacyTreeSource ? projectDuplicate( duplication ) : null;
+		if ( added || reusable && treeProjection.shape.every( item => matchesTreeItem( item ) ) && Array.from( treeRows.values() ).every( item => item.current() && item.branch.parentNode === item.parent ) ) {
 			// Selection-only projection: canonical state remains the single source.
 			// Keep the actual focused control/caret, geometry and scroll untouched.
 			const selected = treeRows.get( lieveContext.state.selectedId )?.row || null;
@@ -596,6 +656,7 @@
 			}
 			const entry = selected || treeRows.values().next().value?.row;
 			if ( treeProjection.entry !== entry ) { if ( treeProjection.entry ) { treeProjection.entry.tabIndex = -1; } if ( entry ) { entry.tabIndex = 0; } treeProjection.entry = entry; }
+			if ( added && lieveContext.structure.contains( document.activeElement ) ) { added.focus( { preventScroll: true } ); added.scrollIntoView( { block: 'nearest', inline: 'nearest' } ); }
 			return;
 		}
 		treeProjection = null; treeRows = new Map();
@@ -622,11 +683,8 @@
 		rows.forEach( row => { row.tabIndex = row === entry ? 0 : -1; } );
 		panel.scrollTop = scrollTop; panel.scrollLeft = scrollLeft;
 		if ( focusId && ! active.matches( 'input' ) ) { lieveContext.structure.querySelector( '.lieve-tree-row[data-id="' + window.CSS.escape( focusId ) + '"] ' + focusClass )?.focus( { preventScroll: true } ); }
-		const shape = [];
-		const capture = nodes => nodes.forEach( ( node, index ) => { shape.push( { node, nodes, index, length: nodes.length, id: node.id, type: node.type, children: node.children, count: node.children?.length || 0, name: node.props?.editorLabel || lieveContext.labels[ node.type ] || node.type, nestable: lieveContext.canNest( node.type ), collapsed: lieveContext.state.collapsedIds.has( node.id ) } ); if ( node.children?.length ) { capture( node.children ); } } );
-		capture( lieveContext.state.document.children );
 		treeRows.forEach( item => { item.parent = item.branch.parentNode; } );
-		treeProjection = { model: lieveContext.state.document, roots: lieveContext.state.document.children, shape, selected: treeRows.get( lieveContext.state.selectedId )?.row || null, entry };
+		treeProjection = { model: lieveContext.state.document, roots: lieveContext.state.document.children, shape: captureTreeShape(), selected: treeRows.get( lieveContext.state.selectedId )?.row || null, entry };
 	}
 	return { bindCanvasDrag, destroy: destroyStructure, renameElement, beginTreeRename, clearTreeDragPreview, setTreeDragPreview, clearTreeDropPlaceholder, treeDropDestination, validTreeDrop, treeDropChangesPosition, treeDropPosition, treeRowDropPosition, resolveTreeDrop, showTreeDropPlaceholder, clearTreeDragMotion, updateTreeHover, treeScrollVelocity, scrollTreeDrag, moveTreeElement, applyTreeDrop, handleTreeDragOver, handleTreeDrop, cancelTreeDrag, handleTreeKeyDown, renderTreeBranch, renderStructure };
 	};

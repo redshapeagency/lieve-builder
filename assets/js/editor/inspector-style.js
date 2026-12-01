@@ -189,8 +189,9 @@
 			if ( [ 'gradient-count', 'gradient-local-stops' ].includes( property ) || /^gradient-(?:color|stop)-/.test( property ) ) { return; }
 			groups[ field.group ] ||= []; groups[ field.group ].push( [ property, field ] );
 		} );
+		const categoryLabels = { Sizing: 'Size', 'Flex & Grid': 'Flex / Grid', 'Border & Shadow': 'Borders' };
 		if ( ! groups[ lieveContext.styleCategory ] ) { lieveContext.styleCategory = Object.keys( groups )[ 0 ]; }
-		html += '<div class="lieve-workspace-tabs lieve-style-categories" role="tablist" aria-label="Style categories">' + Object.keys( groups ).map( ( name, index ) => '<button type="button" id="lieve-style-category-' + index + '" role="tab" data-style-category="' + lieveContext.escapeHtml( name ) + '" aria-label="' + lieveContext.escapeHtml( name ) + '" data-tooltip="' + lieveContext.escapeHtml( name ) + '" aria-controls="lieve-style-category-panel-' + index + '" aria-selected="' + ( name === lieveContext.styleCategory ) + '" tabindex="' + ( name === lieveContext.styleCategory ? 0 : -1 ) + '">' + lieveContext.styleCategoryIcon( name ) + '</button>' ).join( '' ) + '</div>';
+		html += '<div class="lieve-workspace-tabs lieve-style-categories" role="tablist" aria-label="Style categories">' + Object.keys( groups ).map( ( name, index ) => '<button type="button" id="lieve-style-category-' + index + '" role="tab" data-style-category="' + lieveContext.escapeHtml( name ) + '" aria-label="' + lieveContext.escapeHtml( name ) + '" data-tooltip="' + lieveContext.escapeHtml( name ) + '" aria-controls="lieve-style-category-panel-' + index + '" aria-selected="' + ( name === lieveContext.styleCategory ) + '" tabindex="' + ( name === lieveContext.styleCategory ? 0 : -1 ) + '">' + lieveContext.styleCategoryIcon( name ) + '<span>' + lieveContext.escapeHtml( categoryLabels[ name ] || name ) + '</span></button>' ).join( '' ) + '</div>';
 		Object.entries( groups ).forEach( ( [ name, fields ], index ) => {
 			const own = fieldContext.own; const count = fields.filter( ( [ key ] ) => own[ key ] !== undefined ).length + ( name === 'Gradient' ? Object.keys( own ).filter( key => /^gradient-(?:color|stop)-/.test( key ) ).length : 0 );
 			const links = name === 'Spacing' ? renderSpacingLinks() : '';
@@ -236,7 +237,24 @@
 			lieveContext.inspector.querySelectorAll( '[data-link-spacing="' + prefix + '"]' ).forEach( item => item.setAttribute( 'aria-pressed', String( lieveContext.linkedSpacing.has( spacingLinkKey( prefix, item.dataset.spacingMode ) ) ) ) );
 			lieveContext.inspector.querySelector( '[data-spacing-link-status="' + prefix + '"]' ).textContent = spacingLinkStatus( prefix );
 		} ) );
-		[ [ '[data-style-target]', 'target' ], [ '[data-style-state]', 'state' ] ].forEach( ( [ selector, kind ] ) => lieveContext.inspector.querySelector( selector )?.addEventListener( 'change', ( event ) => { lieveContext.liveEdit = null; if ( kind === 'target' ) { lieveContext.styleTarget = event.target.value; } else { lieveContext.styleState = event.target.value; } lieveContext.renderInspector(); lieveContext.renderCanvasStyles(); lieveContext.inspector.querySelector( selector + ' + .lieve-ds-select-trigger' )?.focus(); } ) );
+		[ [ '[data-style-target]', 'styleTarget' ], [ '[data-style-state]', 'styleState' ] ].forEach( ( [ selector, contextKey ] ) => {
+			lieveContext.inspector.querySelector( selector )?.addEventListener( 'change', event => {
+				const trigger = event.target.nextElementSibling;
+				const restoreFocus = document.activeElement === trigger;
+				const pointer = restoreFocus && trigger.classList.contains( 'lieve-select-pointer-return' );
+				lieveContext.liveEdit = null;
+				lieveContext[ contextKey ] = event.target.value;
+				lieveContext.preserveInspectorScroll( () => {
+					lieveContext.renderInspector();
+					lieveContext.renderCanvasStyles();
+					const replacement = lieveContext.inspector.querySelector( selector + ' + .lieve-ds-select-trigger' );
+					if ( restoreFocus && replacement ) {
+						replacement.classList.toggle( 'lieve-select-pointer-return', pointer );
+						replacement.focus( { preventScroll: true } );
+					}
+				} );
+			} );
+		} );
 		lieveContext.inspector.querySelectorAll( '[data-style-prop]' ).forEach( ( field ) => {
 			const property = field.dataset.styleProp;
 			const update = ( event ) => {

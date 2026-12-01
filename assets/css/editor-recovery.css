@@ -1,9 +1,4 @@
 /* Recovery is in the workspace flow; it never covers authored content or controls. */
-.lieve-workspace .lieve-stage-wrap { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.lieve-workspace .lieve-stage-wrap > .lieve-recovery-notice { grid-row: 1; }
-.lieve-workspace .lieve-stage-wrap > .lieve-device-bar { grid-row: 2; }
-.lieve-workspace .lieve-stage-wrap > .lieve-stage-scroll { grid-row: 3; }
-.lieve-workspace .lieve-stage-wrap > .lieve-motion-shelf { grid-row: 4; }
 .lieve-workspace .lieve-recovery-notice {
 	display: flex;
 	align-items: center;

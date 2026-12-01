@@ -259,10 +259,11 @@
 				menu.remove();
 				trigger.setAttribute( 'aria-expanded', 'false' );
 				document.removeEventListener( 'pointerdown', outside );
+				document.removeEventListener( 'focusin', outside );
 				window.removeEventListener( 'resize', position );
 				window.removeEventListener( 'scroll', scroll, true );
 				if ( closePicker === close ) { closePicker = null; }
-				if ( restoreFocus && trigger.isConnected ) { trigger.focus(); }
+				if ( restoreFocus && trigger.isConnected ) { trigger.focus( { preventScroll: true } ); }
 			}
 			function outside( event ) {
 				if ( ! menu.contains( event.target ) && ! trigger.contains( event.target ) ) { close(); }
@@ -287,9 +288,10 @@
 				trigger.setAttribute( 'aria-expanded', 'true' );
 				position();
 				document.addEventListener( 'pointerdown', outside );
+				document.addEventListener( 'focusin', outside );
 				window.addEventListener( 'resize', position );
 				window.addEventListener( 'scroll', scroll, true );
-				search.focus();
+				search.focus( { preventScroll: true } );
 				if ( remote && ! search.dataset.loaded ) { search.dataset.loaded = 'true'; load(); }
 			} );
 			trigger.addEventListener( 'keydown', ( event ) => {

@@ -40,13 +40,19 @@
 		function position() {
 			if ( ! panel || panel.hidden ) { return; }
 			const anchor = trigger.getBoundingClientRect(), bounds = container.getBoundingClientRect();
-			// The manager can be narrower than the viewport and sit inside a clipped card.
-			const leftEdge = Math.max( 8, bounds.left + container.clientLeft + 8 ), rightEdge = Math.min( window.innerWidth - 8, bounds.right - container.clientLeft - 8 );
-			panel.style.maxWidth = Math.max( 0, rightEdge - leftEdge ) + 'px';
-			const left = Math.max( leftEdge, Math.min( anchor.left, rightEdge - panel.offsetWidth ) );
-			const above = window.innerHeight - anchor.bottom < panel.offsetHeight + 12 && anchor.top > panel.offsetHeight + 12;
-			panel.style.left = left - bounds.left - container.clientLeft + container.scrollLeft + 'px';
-			panel.style.top = clamp( above ? anchor.top - panel.offsetHeight - 6 : anchor.bottom + 6, 8, Math.max( 8, window.innerHeight - panel.offsetHeight - 8 ) ) - bounds.top - container.clientTop + container.scrollTop + 'px';
+			const clipLeft = bounds.left + container.clientLeft, clipTop = bounds.top + container.clientTop;
+			const left = Math.max( 8, clipLeft + 8 ), right = Math.min( window.innerWidth - 8, clipLeft + container.clientWidth - 8 );
+			const clipsVertically = window.getComputedStyle( container ).overflowY !== 'visible';
+			const top = clipsVertically ? Math.max( 8, clipTop + 8 ) : 8;
+			const bottom = clipsVertically ? Math.min( window.innerHeight - 8, clipTop + container.clientHeight - 8 ) : window.innerHeight - 8;
+			if ( right <= left || bottom <= top || anchor.bottom <= top - 8 || anchor.top >= bottom + 8 ) { close(); return; }
+			panel.style.maxWidth = right - left + 'px';
+			panel.style.maxHeight = bottom - top + 'px';
+			const { offsetWidth: width, offsetHeight: height } = panel;
+			const roomBelow = bottom - anchor.bottom, roomAbove = anchor.top - top;
+			const above = roomBelow < height + 6 && roomAbove > roomBelow;
+			panel.style.left = clamp( anchor.left, left, right - width ) - clipLeft + container.scrollLeft + 'px';
+			panel.style.top = clamp( above ? anchor.top - height - 6 : anchor.bottom + 6, top, bottom - height ) - clipTop + container.scrollTop + 'px';
 		}
 		function draw() {
 			if ( ! panel ) { return; }
@@ -74,7 +80,8 @@
 				panel.addEventListener( 'pointermove', move ); panel.addEventListener( 'pointerup', () => { drag = null; } ); panel.addEventListener( 'pointercancel', () => { drag = null; } );
 				panel.addEventListener( 'keydown', keyboard );
 			}
-			panel.hidden = false; active = api; trigger.setAttribute( 'aria-expanded', 'true' ); swatch(); draw(); position(); panel.querySelector( '.lieve-colour-write' ).focus( { preventScroll: true } );
+			panel.hidden = false; active = api; trigger.setAttribute( 'aria-expanded', 'true' ); swatch(); draw(); position();
+			if ( ! panel.hidden ) { panel.querySelector( '.lieve-colour-write' ).focus( { preventScroll: true } ); }
 		}
 		function move( event ) {
 			if ( ! drag ) { return; } const box = drag.getBoundingClientRect(); if ( ! box.width || ! box.height ) { return; }

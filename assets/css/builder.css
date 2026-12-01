@@ -81,7 +81,7 @@ body.admin_page_lieve-builder #wpbody {
 /* WordPress form/heading defaults must not change the editor's UI font.
  * Deliberately exclude authored canvas elements from this chrome-only scope.
  */
-.lieve-builder-app :is(.lieve-editor-header, .lieve-left-panel, .lieve-inspector, .lieve-device-bar, .lieve-workspace-footer, .lieve-template-modal, .lieve-conditions-popup, .lieve-context-menu, .lieve-toast) :is(button, input, select, textarea, h1, h2, h3, h4, h5, h6, code, kbd) {
+.lieve-builder-app :is(.lieve-editor-header, .lieve-left-panel, .lieve-inspector, .lieve-device-bar, .lieve-template-modal, .lieve-conditions-popup, .lieve-context-menu, .lieve-toast) :is(button, input, select, textarea, h1, h2, h3, h4, h5, h6, code, kbd) {
 	font-family: var(--lv-font-ui);
 }
 
@@ -1448,7 +1448,7 @@ body.admin_page_lieve-builder #wpbody {
 	font-family: var(--lv-font-ui);
 	transition: border-color .15s, background .15s, color .15s;
 }
-.lieve-builder-app :is(.lieve-editor-header, .lieve-left-panel, .lieve-inspector, .lieve-device-bar, .lieve-context-menu, .lieve-workspace-footer) :is(button, a):focus-visible {
+.lieve-builder-app :is(.lieve-editor-header, .lieve-left-panel, .lieve-inspector, .lieve-device-bar, .lieve-context-menu) :is(button, a):focus-visible {
 	outline: 2px solid var(--lv-violet);
 	outline-offset: 2px;
 }

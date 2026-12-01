@@ -44,6 +44,10 @@
 
 	function styleCategoryIcon( name ) {
 		const paths = {
+			Content: '<path d="M4 5h16M4 10h16M4 15h11M4 20h8"/>',
+			Style: '<path d="M7 3v2.5m0 5V21m10-18v10.5m0 5V21"/><circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="16" r="2.5"/>',
+			Motion: '<path d="M10 6h11M3 12h11M13 18h8m-14-15 3 3-3 3-3-3Zm10 6 3 3-3 3-3-3Zm-7 6 3 3-3 3-3-3Z"/>',
+			Condition: '<path d="M3 4h18l-7 8v7l-4 2v-9Z"/>',
 			Layout: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
 			Sizing: '<rect x="6" y="6" width="12" height="12" rx="1"/><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5"/>',
 			Spacing: '<rect x="8" y="8" width="8" height="8" rx="1"/><path d="M3 3h18v18H3zM12 3v3m0 12v3M3 12h3m12 0h3"/>',

@@ -125,17 +125,24 @@
 		}
 	}
 
-	function openContextMenu( id, x, y, origin = null ) {
+	function openContextMenu( id, x, y, origin = null, { keyboard = false } = {} ) {
 		lieveContext.treeRename?.finish( true );
 		lieveContext.selectElement( id, origin ); const node = lieveContext.findNode( lieveContext.state.document.children, id ); if ( ! node ) { return; }
 		menuOwner = { model: lieveContext.state.document, node };
 		lieveContext.contextReturnFocus = lieveContext.canvas.querySelector( '.lieve-editor-node[data-id="' + window.CSS.escape( id ) + '"]' );
 		if ( ! lieveContext.contextMenu ) {
 			lieveContext.contextMenu = document.createElement( 'div' ); lieveContext.contextMenu.className = 'lieve-context-menu'; lieveContext.contextMenu.setAttribute( 'role', 'presentation' ); lieveContext.app.appendChild( lieveContext.contextMenu );
+			const trackPointer = ( event ) => {
+				const input = event.pointerType === 'touch' ? '' : 'pointer';
+				if ( lieveContext.contextMenu.dataset.menuInput !== input ) { lieveContext.contextMenu.dataset.menuInput = input; }
+			};
+			lieveContext.contextMenu.addEventListener( 'pointermove', trackPointer );
+			lieveContext.contextMenu.addEventListener( 'pointerdown', trackPointer );
 			lieveContext.contextMenu.addEventListener( 'click', ( event ) => { if ( ! currentMenuOwner() ) { event.preventDefault(); event.stopImmediatePropagation(); closeContextMenu(); return; } const button = event.target.closest( '[data-context-action]' ); if ( button && ! button.disabled ) { runContextAction( button.dataset.contextAction ); } } );
 			lieveContext.contextMenu.addEventListener( 'keydown', ( event ) => {
 				if ( ! currentMenuOwner() ) { if ( event.key !== 'Tab' ) { event.preventDefault(); } event.stopImmediatePropagation(); closeContextMenu(); return; }
 				if ( event.defaultPrevented || event.isComposing || event.keyCode === 229 ) { return; }
+				if ( [ 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End' ].includes( event.key ) ) { lieveContext.contextMenu.dataset.menuInput = 'keyboard'; }
 				const buttons = Array.from( lieveContext.contextMenu.querySelectorAll( '[data-context-action]:not(:disabled)' ) ); const index = buttons.indexOf( document.activeElement );
 				if ( [ 'ArrowDown', 'ArrowUp', 'Home', 'End' ].includes( event.key ) ) { event.preventDefault(); const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : index < 0 ? ( event.key === 'ArrowDown' ? 0 : buttons.length - 1 ) : ( index + ( event.key === 'ArrowDown' ? 1 : -1 ) + buttons.length ) % buttons.length; buttons[ next ]?.focus(); }
 				if ( [ 'ArrowLeft', 'ArrowRight' ].includes( event.key ) ) { const row = event.target.closest( '.lieve-context-transfer' ); if ( row ) { event.preventDefault(); const actions = Array.from( row.querySelectorAll( 'button:not(:disabled)' ) ); const at = actions.indexOf( document.activeElement ); actions[ ( at + ( event.key === 'ArrowRight' ? 1 : -1 ) + actions.length ) % actions.length ]?.focus(); } }
@@ -146,12 +153,13 @@
 		const parent = lieveContext.findParent( lieveContext.state.document.children, id ); const siblings = parent ? parent.children : lieveContext.state.document.children; const index = siblings.findIndex( ( item ) => item.id === id );
 		const button = ( action, label, shortcut = '', disabled = false, danger = false ) => '<button type="button" role="menuitem" data-context-action="' + action + '"' + ( disabled ? ' disabled' : '' ) + ( danger ? ' class="is-danger"' : '' ) + '><span>' + label + '</span>' + ( shortcut ? '<kbd>' + shortcut + '</kbd>' : '' ) + '</button>';
 		const divider = '<div role="separator"></div>';
-		lieveContext.contextMenu.innerHTML = '<div class="lieve-context-title">' + lieveContext.elementIcon( node.type ) + '<span>' + lieveContext.escapeHtml( node.props.editorLabel || lieveContext.labels[ node.type ] || node.type ) + '</span></div><div class="lieve-context-scroll" role="menu" aria-label="Element actions">' +
+		lieveContext.contextMenu.innerHTML = '<div class="lieve-context-title">' + lieveContext.elementIcon( node.type ) + '<span>' + lieveContext.escapeHtml( node.props.editorLabel || lieveContext.labels[ node.type ] || node.type ) + '</span></div><div class="lieve-context-scroll" role="menu" aria-label="Element actions" tabindex="-1">' +
 			button( 'content', 'Edit content' ) + button( 'style', 'Edit style' ) + button( 'rename', 'Rename in Structure' ) + ( lieveContext.config.canCreateComponents && !lieveContext.config.componentMode && node.type!=='component' ? button('create-component','Create linked component…') : '' ) + divider +
 			button( 'duplicate', 'Duplicate', '⌘/Ctrl D' ) + button( 'copy', 'Copy element' ) + button( 'cut', 'Cut element' ) + button( 'paste', 'Paste after', '', ! lieveContext.copiedElement ) + ( lieveContext.canNest( node.type ) ? button( 'paste-inside', 'Paste inside', '', ! lieveContext.copiedElement ) : '' ) + divider +
 			contextTransferRow( 'copy', canTransferElementClasses( node ), canTransferElementInteractions( node ) ) + contextTransferRow( 'paste', canTransferElementClasses( node ), canTransferElementInteractions( node ) ) + button( 'reset-styles', 'Reset all styles' ) + divider +
 			button( 'up', 'Move up', '', index === 0 ) + button( 'down', 'Move down', '', index === siblings.length - 1 ) + button( 'parent', 'Select parent', '', ! parent ) + button( 'root', 'Move to root', '', ! parent ) + button( 'wrap', 'Wrap in Container' ) +
 			( lieveContext.canNest( node.type ) ? button( 'collapse', lieveContext.state.collapsedIds.has( id ) ? 'Expand children' : 'Collapse children' ) : '' ) + button( 'add', 'Add element…' ) + divider + button( 'delete', 'Delete', 'Del', false, true ) + '</div><div class="lieve-context-overflow" hidden><button type="button" class="lieve-context-scroll-control" aria-label="Show more element actions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span>More actions</span></button></div>';
+		lieveContext.contextMenu.dataset.menuInput = keyboard ? 'keyboard' : '';
 		lieveContext.contextMenu.hidden = false; lieveContext.contextMenu.style.left = '0px'; lieveContext.contextMenu.style.top = '0px';
 		const scroll = lieveContext.contextMenu.querySelector( '.lieve-context-scroll' ), overflow = lieveContext.contextMenu.querySelector( '.lieve-context-overflow' ), scrollControl = overflow.querySelector( 'button' );
 		scroll.scrollTop = 0;
@@ -169,7 +177,7 @@
 		} );
 		updateScrollControl();
 		const rect = lieveContext.contextMenu.getBoundingClientRect(); lieveContext.contextMenu.style.left = Math.max( 8, Math.min( x, window.innerWidth - rect.width - 8 ) ) + 'px'; lieveContext.contextMenu.style.top = Math.max( 8, Math.min( y, window.innerHeight - rect.height - 8 ) ) + 'px';
-		scroll.querySelector( '[data-context-action]:not(:disabled)' )?.focus( { preventScroll: true } );
+		( keyboard ? scroll.querySelector( '[data-context-action]:not(:disabled)' ) || scroll : scroll ).focus( { preventScroll: true } );
 	}
 	return { closeContextMenu, copyElementStyles, elementClassAssignments, elementClassSummary, syncElementClassSummary, canTransferElementClasses, copyElementClasses, pasteElementClasses, canTransferElementInteractions, copyElementInteractions, pasteElementInteractions, contextTransferRow, runContextAction, openContextMenu };
 	};

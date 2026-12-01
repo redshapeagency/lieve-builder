@@ -19,11 +19,11 @@
 }
 /* Native UI controls are dark only in chrome islands, never in the page preview. */
 .lieve-workspace[data-color-mode="dark"] :is(.lieve-editor-header, .lieve-left-panel, .lieve-inspector, .lieve-conditions-popup, .lieve-template-dialog, .lieve-context-menu) { color-scheme: dark; }
-.lieve-workspace[data-color-mode="dark"] :is(.lieve-left-panel, .lieve-inspector, .lieve-panel-heading, .lieve-inspector-heading, .lieve-device-bar, .lieve-element-toolbar, .lieve-workspace-footer) { background: var(--lv-surface); }
+.lieve-workspace[data-color-mode="dark"] :is(.lieve-left-panel, .lieve-inspector, .lieve-panel-heading, .lieve-inspector-heading, .lieve-device-bar, .lieve-element-toolbar) { background: var(--lv-surface); }
 .lieve-workspace[data-color-mode="dark"].is-document-open .lieve-document-context { background: var(--lv-surface); }
 .lieve-workspace[data-color-mode="dark"] .lieve-stage-wrap { background: var(--lv-bg); }
 .lieve-workspace[data-color-mode="dark"] .lieve-stage-scroll { background: radial-gradient(#30394a .65px, transparent .65px) 0 0/12px 12px; }
-.lieve-workspace[data-color-mode="dark"] :is(.lieve-workspace-footer, .lieve-inspector-heading, .lieve-control-group, .lieve-style-context, .lieve-style-group, .lieve-style-help) { border-color: var(--lv-border-soft); }
+.lieve-workspace[data-color-mode="dark"] :is(.lieve-inspector-heading, .lieve-control-group, .lieve-style-context, .lieve-style-group, .lieve-style-help) { border-color: var(--lv-border-soft); }
 .lieve-workspace[data-color-mode="dark"] .lieve-control-group:nth-of-type(even) { background: var(--lv-surface); }
 .lieve-workspace[data-color-mode="dark"] :is(.lieve-workspace-panel, .lieve-element-catalogue, .lieve-inspector-section) { scrollbar-color: var(--lv-border) transparent; }
 .lieve-workspace[data-color-mode="dark"] .lieve-workspace-tool { --lv-tool-surface: var(--lv-surface); }
@@ -31,12 +31,11 @@
 .lieve-workspace[data-color-mode="dark"] .lieve-workspace-tool[aria-disabled="true"] { color: #707f96; }
 .lieve-workspace[data-color-mode="dark"] .lieve-workspace-tabs { background: transparent; }
 .lieve-workspace[data-color-mode="dark"] .lieve-workspace-tabs button { color: var(--lv-muted); }
-.lieve-workspace[data-color-mode="dark"] .lieve-workspace-tabs button[aria-selected="true"] { background: var(--lv-gradient); color: #fff; }
 .lieve-workspace[data-color-mode="dark"] :is(.lieve-button-secondary, .lieve-inspector-actions button, .lieve-repeater-actions button, .lieve-inspector-heading [data-element-menu]) { background: transparent; color: var(--lv-text-2); }
 .lieve-workspace[data-color-mode="dark"] .lieve-button-secondary:is(:hover, :focus-visible):not(:disabled) { background: transparent; color: var(--lv-accent-text); }
 .lieve-workspace[data-color-mode="dark"] .lieve-icon-button:is(:hover, :focus-visible):not(:disabled) { background: var(--lv-gradient-soft); color: var(--lv-accent-text); }
 .lieve-workspace[data-color-mode="dark"] :is(.lieve-control-group-title, .lieve-inspector-empty strong) { color: var(--lv-text-2); }
-.lieve-workspace[data-color-mode="dark"] :is(.lieve-document-title small, .lieve-tree-row.is-selected, .lieve-repeater-add, .lieve-inspector-symbol) { color: var(--lv-accent-text); }
+.lieve-workspace[data-color-mode="dark"] :is(.lieve-document-title small, .lieve-repeater-add, .lieve-inspector-symbol) { color: var(--lv-accent-text); }
 .lieve-workspace[data-color-mode="dark"] .lieve-spacing-links button.lieve-spacing-link[aria-pressed="true"] { background: var(--lv-gradient); color: #fff; }
 .lieve-workspace[data-color-mode="dark"] .lieve-structure { --lv-tree-line: var(--lv-border); }
 .lieve-workspace[data-color-mode="dark"] .lieve-tree-drop-placeholder { color: var(--lv-accent-text); }
@@ -55,7 +54,7 @@
 .lieve-workspace[data-color-mode="dark"] .lieve-block-library .lieve-element-pin { color: var(--lv-muted); }
 .lieve-workspace[data-color-mode="dark"] .lieve-block-library .lieve-element-pin:is(:hover, :focus-visible, [aria-pressed="true"]) { color: var(--lv-accent-text); }
 .lieve-workspace[data-color-mode="dark"] .lieve-pinned-category .lieve-element-category-count { background: var(--lv-gradient-soft); color: var(--lv-accent-text); }
-.lieve-workspace[data-color-mode="dark"] :is(.lieve-structure-help, .lieve-element-tile-dependency, .lieve-element-search-empty, .lieve-viewport-label, .lieve-element-help, .lieve-inspector-empty, .lieve-style-help, .lieve-style-context-note, .lieve-workspace-footer, .lieve-repeater-number, .lieve-inspector-heading > div > span) { color: var(--lv-muted); }
+.lieve-workspace[data-color-mode="dark"] :is(.lieve-structure-help, .lieve-element-tile-dependency, .lieve-element-search-empty, .lieve-viewport-label, .lieve-element-help, .lieve-inspector-empty, .lieve-style-help, .lieve-style-context-note, .lieve-repeater-number, .lieve-inspector-heading > div > span) { color: var(--lv-muted); }
 .lieve-workspace[data-color-mode="dark"] :is(.lieve-control > label, .lieve-field-heading > label, .lieve-style-label label) { color: var(--lv-text-2); }
 .lieve-workspace[data-color-mode="dark"] :is(.lieve-control input:not([type="checkbox"]), .lieve-control select, .lieve-control textarea, .lieve-style-context select, .lieve-style-search input, .lieve-style-input, .lieve-template-settings select) { border-color: var(--lv-border); background-color: var(--lv-surface-2); color: var(--lv-text); }
 .lieve-workspace[data-color-mode="dark"] :is(.lieve-control select, .lieve-style-context select, .lieve-style-input select:not(.lieve-unit-select), .lieve-template-settings select, .lieve-condition-field select) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%239aa8bd' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-size: 12px 8px; background-repeat: no-repeat; background-position: right 9px center; }
@@ -76,15 +75,6 @@
 .lieve-workspace[data-color-mode="dark"] #lieve-element-breadcrumb button:last-child { color: var(--lv-accent-text); }
 .lieve-workspace[data-color-mode="dark"] .lieve-toast { background: var(--lv-surface-3); color: var(--lv-text); }
 .lieve-workspace[data-color-mode="dark"] .lieve-toast.is-error { background: #56232f; color: #ffd4db; }
-
-/* Context menu is mounted inside the editor, not in WordPress's shared UI. */
-.lieve-workspace[data-color-mode="dark"] .lieve-context-menu { border-color: var(--lv-border); background: var(--lv-surface); box-shadow: 0 12px 40px rgba(0,0,0,.4); }
-.lieve-workspace[data-color-mode="dark"] :is(.lieve-context-title, .lieve-context-menu button) { color: var(--lv-text-2); }
-.lieve-workspace[data-color-mode="dark"] .lieve-context-title svg,
-.lieve-workspace[data-color-mode="dark"] .lieve-context-menu button:is(:hover, :focus-visible):not(:disabled) { color: var(--lv-accent-text); }
-.lieve-workspace[data-color-mode="dark"] .lieve-context-menu button.is-danger { color: var(--lv-danger); }
-.lieve-workspace[data-color-mode="dark"] .lieve-context-menu button.is-danger:is(:hover, :focus-visible) { background: rgba(255,146,158,.1); color: var(--lv-danger); }
-.lieve-workspace[data-color-mode="dark"] .lieve-context-menu [role="separator"] { background: var(--lv-border-soft); }
 
 /* Conditions, target pickers, breakpoints and library use the same dark surfaces. */
 .lieve-workspace[data-color-mode="dark"] :is(.lieve-conditions-popup, .lieve-conditions-builder) { --lieve-condition-text: var(--lv-text); --lieve-condition-muted: var(--lv-muted); --lieve-condition-soft: var(--lv-surface-2); --lieve-condition-border: var(--lv-border); --lieve-condition-gradient-soft: var(--lv-gradient-soft); }

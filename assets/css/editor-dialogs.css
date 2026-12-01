@@ -1,6 +1,7 @@
 /* Global managers inside the editor only. Keep backend pages and authored CSS isolated.
  * Load after the shared managers: one skin for both themes and nested action sheets. */
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal {
+	--lv-manager-inset: 24px;
 	--lieve-condition-border: var(--lv-border);
 	--lieve-condition-soft: var(--lv-surface-3);
 	--lieve-condition-text: var(--lv-text);
@@ -10,6 +11,8 @@
 	--lieve-condition-gradient-soft: var(--lv-gradient-soft);
 	color: var(--lv-text);
 	font: 13px/1.5 var(--lv-font-ui);
+	padding: var(--lv-manager-inset);
+	overflow: clip;
 }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds {
 	--ds-border: var(--lv-border);
@@ -21,7 +24,8 @@
 	font-family: var(--lv-font-ui);
 }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal :is(.lieve-conditions-dialog, .lieve-conditions-header, .lieve-conditions-body, .lieve-conditions-footer, .lieve-ds-footer) { background: var(--lv-surface); color: var(--lv-text); border-color: var(--lv-border-soft); }
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-conditions-dialog { min-height: 0; max-height: calc(100dvh - 48px); outline: none; }
+#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-conditions-dialog { min-width: 0; min-height: 0; max-height: calc(100dvh - 2 * var(--lv-manager-inset)); overflow: clip; outline: none; }
+#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal.lieve-ds-modal .lieve-conditions-dialog { height: min(900px, calc(100dvh - 2 * var(--lv-manager-inset))); }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-conditions-header { min-height: 80px; padding: 20px 24px; gap: 24px; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-conditions-heading { min-width: 0; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-conditions-heading h2 { color: var(--lv-text); font: 600 16px/1.4 var(--lv-font-ui); }
@@ -101,19 +105,22 @@
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal :is(.lieve-ds-field input:not([type="checkbox"]), .lieve-ds-field textarea, .lieve-ds-select-trigger, .lieve-ds-select-menu input, input[data-breakpoint-name], input[data-breakpoint-width]) {
 	min-height: 40px; padding: 9px 12px; border: 1px solid var(--lv-border) !important; border-radius: var(--lv-radius-sm) !important;
 	background-color: var(--lv-surface); color: var(--lv-text); box-shadow: none; font-size: 13px; caret-color: var(--lv-violet);
-	transition: border-color .15s, box-shadow .15s !important;
+	transition: var(--lv-ui-select-transition, border-color .15s, box-shadow .15s) !important;
 }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal input[data-breakpoint-width] { padding-right: 31px; font-variant-numeric: tabular-nums; }
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal :is(.lieve-ds-field input:not([type="checkbox"]), .lieve-ds-field textarea, .lieve-ds-select-menu input, input[data-breakpoint-name], input[data-breakpoint-width]):focus,
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-select-trigger:is(:focus-visible, [aria-expanded="true"]) { border-color: var(--lv-violet) !important; outline: none !important; box-shadow: var(--lv-ring) !important; }
+#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal :is(.lieve-ds-field input:not([type="checkbox"]), .lieve-ds-field textarea, .lieve-ds-select-menu input, input[data-breakpoint-name], input[data-breakpoint-width]):focus { border-color: var(--lv-violet) !important; outline: none !important; box-shadow: var(--lv-ring) !important; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal input[aria-invalid="true"] { border-color: var(--lv-danger) !important; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal :is(input, textarea)::placeholder { color: var(--lv-muted); opacity: 1; }
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-search { height: 40px; border-color: var(--lv-border); background: var(--lv-surface); }
+#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-search {
+	height: 40px;
+	border-color: var(--lv-border);
+	background: var(--lv-surface);
+	transition: border-color var(--lv-ui-feedback, .15s), box-shadow var(--lv-ui-feedback, .15s);
+}
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-search:focus-within { border-color: var(--lv-violet); box-shadow: var(--lv-ring); }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-search input { height: 38px; outline: none !important; box-shadow: none !important; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-field > span { color: var(--lv-text-2); }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-select-option::before { pointer-events: none; }
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-select-option.is-chosen { color: #fff !important; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-copy-ref { color: var(--lv-muted); transition: color .15s !important; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-copy-ref:hover { color: var(--lv-accent-text); }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-action-dialog .lieve-conditions-cancel { color: var(--lv-text-2) !important; }
@@ -135,6 +142,7 @@
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-toggle span { transition: transform .15s; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-responsive-base-toggle > span { transition: left .15s; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal :is(.lieve-ds-list, .lieve-ds-details, .lieve-ds-workspace, .lieve-ds-action-body, .lieve-conditions-body) { scrollbar-width: thin; scrollbar-color: var(--lv-border) transparent; overscroll-behavior: contain; }
+#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal :is(.lieve-ds-library, .lieve-ds-details, .lieve-ds-action-body, .lieve-conditions-body) { scrollbar-gutter: stable; }
 
 /* Breakpoint rows follow the dedicated page's table rhythm and neutral surfaces. */
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-responsive-manager { font: 13px/1.5 var(--lv-font-ui); }
@@ -161,8 +169,7 @@
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-workspace { grid-template-columns: 160px minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; }
 }
 @media (max-width: 680px) {
-	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal { padding: 12px; }
-	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-conditions-dialog { max-height: calc(100dvh - 24px); }
+	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal { --lv-manager-inset: 12px; }
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal :is(.lieve-conditions-header, .lieve-conditions-body, .lieve-conditions-footer, .lieve-ds-toolbar, .lieve-ds-footer, .lieve-ds-details) { padding: 16px; }
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-toolbar { gap: 8px; }
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-search { flex: 1 1 100%; width: 100%; }
@@ -176,6 +183,7 @@
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-category-row { width: 100%; }
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-sidebar-note { display: none; }
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-library { max-height: 300px; }
+	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-details :is(.lieve-condition-row-main, .lieve-condition-columns) { grid-template-columns: 14px minmax(0, .8fr) minmax(0, 1.2fr) 28px; }
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-responsive-columns { display: none; }
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-responsive-actions { flex-wrap: wrap; gap: 8px; }
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-action-layer { padding: 12px; }
@@ -186,7 +194,11 @@
 	#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal.lieve-ds-modal > .lieve-conditions-dialog > .lieve-ds {
 		display: block;
 		min-height: 0;
+		overflow-x: hidden;
 		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: var(--lv-border) transparent;
+		scrollbar-gutter: stable;
 		overscroll-behavior: contain;
 		scroll-padding-block: 16px;
 	}

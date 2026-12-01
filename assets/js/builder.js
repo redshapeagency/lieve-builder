@@ -36,6 +36,7 @@
 		get canvas() { return canvas; },
 		get parentOwnedCanvas() { return parentOwnedCanvas; },
 		get canvasIdentity() { return canvasIdentity; },
+		get canvasEditing() { return canvasEditing; },
 		get canvasDrag() { return canvasDrag; }, set canvasDrag( value ) { canvasDrag = value; },
 		get canvasInitializing() { return canvasInitializing; }, set canvasInitializing( value ) { canvasInitializing = value; },
 		get catalogueInsertion() { return catalogueInsertion; }, set catalogueInsertion( value ) { catalogueInsertion = value; },
@@ -50,6 +51,7 @@
 		get clone() { return clone; },
 		get closeContextMenu() { return closeContextMenu; },
 		get closeDrawers() { return closeDrawers; },
+		get setDrawer() { return setDrawer; },
 		get closeTokenPicker() { return closeTokenPicker; },
 		get codeEditor() { return codeEditor; }, set codeEditor( value ) { codeEditor = value; },
 		get codeFields() { return codeFields; }, set codeFields( value ) { codeFields = value; },
@@ -235,7 +237,7 @@
 
 	const canvas = document.getElementById( 'lieve-canvas' );
 	if ( ! parentOwnedCanvas ) { window.addEventListener( 'pagehide', event => { if ( ! event.persisted ) { destroyStructure?.(); canvasIdentity().destroy(); } } ); }
-	window.LieveWorkspace?.createPanelResize( { app, storageKey: config.layoutStorageKey } );
+	const panelResize = window.LieveWorkspace?.createPanelResize( { app, storageKey: config.layoutStorageKey } );
 	let parentInput = null, parentCommands = null, parentCanvasDisposed = false, parentResizeFrame = 0;
 	let refreshAfterSuspension = false;
 	function abortElementPreviews() {
@@ -261,6 +263,7 @@
 		if ( parentCanvasDisposed ) { return; }
 		parentCanvasDisposed = true;
 		disposeIsolatedPreview();
+		canvasEditing?.destroy();
 		parentInput?.destroy(); parentCommands?.destroy(); canvasDrag?.destroy();
 		parentInput = parentCommands = canvasDrag = null;
 		window.removeEventListener( 'pagehide', suspendParentPreviews ); window.removeEventListener( 'pageshow', resumeParentPreviews );
@@ -279,7 +282,7 @@
 		if ( parentCanvasDisposed || ! workspaceTools ) { return false; }
 		canvasDrag = window.LieveCanvasDrag.createParent( { viewport, controller: canvasController, document: documentController, structure: structureController, context: controllerContext, catalogue: workspaceTools, external: true } );
 		parentCommands = window.LieveViewport.createInteractionCommands( { controller: canvasController, context: controllerContext, cancelDrag: () => canvasDrag?.cancel( 'command' ) } );
-		parentInput = window.LieveViewport.createInputAdapter( { viewport, controller: canvasController, drag: canvasDrag, commands: parentCommands, onOutline: updateSelectionOutline, onError: () => window.queueMicrotask( failCanvas ) } );
+		parentInput = window.LieveViewport.createInputAdapter( { viewport, controller: canvasController, drag: canvasDrag, commands: parentCommands, onOutline: updateSelectionOutline, onEditText: element => canvasEditing?.openText( element ), onError: () => window.queueMicrotask( failCanvas ) } );
 		return parentInput.mount();
 	}
 	const viewport = window.LieveViewport?.create( {
@@ -310,7 +313,30 @@
 	let categoryPicker = null;
 	let codeEditor = null;
 	let codeFields = null;
-	// Tooltips live outside both scrolling sidebars and their stacking contexts.
+	// Editor chrome can show tooltips. Sidebar controls use their own labels.
+	const sidebarSelector = '#lieve-left-panel, #lieve-right-panel';
+	const nativeTooltip = '[title]:not(iframe, [title=""])';
+	function removeSidebarTitle( element ) {
+		if ( ! element.matches?.( nativeTooltip ) || ! element.closest( sidebarSelector ) ) { return; }
+		if ( element.matches( 'button, a[href], [role="button"]' ) && ! element.hasAttribute( 'aria-label' ) && ! element.hasAttribute( 'aria-labelledby' ) && ! element.textContent.trim() ) {
+			element.setAttribute( 'aria-label', element.getAttribute( 'title' ) );
+		}
+		element.removeAttribute( 'title' );
+	}
+	function clearSidebarTitles( element ) {
+		removeSidebarTitle( element );
+		element.querySelectorAll?.( nativeTooltip ).forEach( removeSidebarTitle );
+	}
+	const sidebarTitles = new MutationObserver( records => {
+		for ( const record of records ) {
+			if ( record.type === 'attributes' ) { removeSidebarTitle( record.target ); }
+			else { for ( const node of record.addedNodes ) { clearSidebarTitles( node ); } }
+		}
+	} );
+	app.querySelectorAll( sidebarSelector ).forEach( sidebar => {
+		clearSidebarTitles( sidebar );
+		sidebarTitles.observe( sidebar, { childList: true, subtree: true, attributes: true, attributeFilter: [ 'title' ] } );
+	} );
 	const editorTooltip = document.createElement( 'div' );
 	editorTooltip.id = 'lieve-editor-tooltip'; editorTooltip.className = 'lieve-editor-tooltip'; editorTooltip.setAttribute( 'role', 'tooltip' ); editorTooltip.hidden = true; document.body.appendChild( editorTooltip );
 	let tooltipAnchor = null;
@@ -320,7 +346,7 @@
 	}
 	function showEditorTooltip( anchor ) {
 		hideEditorTooltip();
-		if ( ! anchor?.dataset.tooltip || anchor.disabled ) { return; }
+		if ( ! anchor?.dataset.tooltip || anchor.disabled || anchor.closest( sidebarSelector ) ) { return; }
 		tooltipAnchor = anchor; editorTooltip.textContent = anchor.dataset.tooltip; editorTooltip.hidden = false;
 		anchor.setAttribute( 'aria-describedby', [ anchor.getAttribute( 'aria-describedby' ), editorTooltip.id ].filter( Boolean ).join( ' ' ) );
 		const rect = anchor.getBoundingClientRect(); const box = editorTooltip.getBoundingClientRect();
@@ -451,6 +477,7 @@
 	let copiedClasses = null;
 	let copiedInteractions = null;
 	let selectionOutline = null;
+	const canvasEditing = window.LieveEditorControllers['canvas-editing']( controllerContext ).mountCanvasEditing();
 	let selectionFrame = 0;
 	let selectionResizeObserver = null;
 	let selectionObservedTargets = [];
@@ -830,6 +857,7 @@
 	/* @lieve-controller pickers.tokenColorPreview */
 	/* @lieve-controller pickers.openTokenPicker */
 	onEditorDocuments( 'pointerdown', event => { if ( tokenPicker && ! tokenPicker.contains( event.target ) && ! event.target.closest( '[data-style-token], [data-style-library], [data-dynamic-style], [data-dynamic-prop], [data-code-dynamic]' ) ) { closeTokenPicker(); } } );
+	onEditorDocuments( 'focusin', event => { if ( tokenPicker && ! tokenPicker.contains( event.target ) && ! tokenPickerAnchor?.contains( event.target ) ) { closeTokenPicker(); } } );
 
 	/* @lieve-controller pickers.openDynamicPicker */
 
@@ -884,9 +912,9 @@
 
 	/* @lieve-controller library.openConditions */
 
-	function renderAll( preserveInspector = false ) {
+	function renderAll( preserveInspector = false, duplication = null ) {
 		renderCanvas();
-		renderStructure();
+		renderStructure( false, duplication );
 		if ( ! preserveInspector ) { renderInspector(); }
 		renderTemplateSettings();
 		seoEditor?.sync();
@@ -990,7 +1018,7 @@
 		if ( focus ) { selected?.focus( { preventScroll: true } ); }
 	}
 
-	function updateBreakpointPreview( breakpoints ) {
+	function updateBreakpointPreview( breakpoints, animate = false ) {
 		return preserveEditorScroll( () => {
 			breakpoints = window.LieveResponsive.normalize( breakpoints ); config.breakpoints = breakpoints;
 			styles?.configureBreakpoints( breakpoints );
@@ -1007,41 +1035,69 @@
 			} ) );
 			canvas.classList.remove( 'is-desktop', 'is-tablet', 'is-mobile' ); canvas.classList.add( 'is-responsive' );
 			canvas.style.setProperty( '--lv-preview-width', selected.width + 'px' );
-			viewport?.resize( selected.width );
+			viewport?.resize( selected.width, { animate } );
 			const label = document.getElementById( 'lieve-viewport-label' );
-			if ( label ) { label.textContent = selected.base ? 'Base · all widths' : window.LieveResponsive.rule( selected, breakpoints ).replace( ':', ': ' ); }
+			if ( label ) { label.textContent = selected.name + ' · ' + selected.width + ' px'; label.title = selected.base ? 'Base styles · all widths' : window.LieveResponsive.rule( selected, breakpoints ); }
 			renderCanvasStyles(); renderInspector(); refreshInspectorIndicators();
 		} );
 	}
 
 	function showWorkspacePanel( name ) {
-		if ( ! [ 'elements', 'structure', 'seo', 'page-markup' ].includes( name ) ) { return; }
-		document.querySelectorAll( '[data-panel-tab]' ).forEach( ( tab ) => { const active = tab.dataset.panelTab === name; tab.setAttribute( 'aria-selected', String( active ) ); tab.tabIndex = active ? 0 : -1; } );
-		document.getElementById( 'lieve-elements-panel' ).hidden = name !== 'elements';
-		document.getElementById( 'lieve-structure-panel' ).hidden = name !== 'structure';
-		const seoPanel = document.getElementById( 'lieve-seo-panel' ); if ( seoPanel ) { seoPanel.hidden = name !== 'seo'; }
-		const markupPanel = document.getElementById( 'lieve-page-markup-panel' ); if ( markupPanel ) { markupPanel.hidden = name !== 'page-markup'; }
+		const tabs = [ ...document.querySelectorAll( '[data-panel-tab]' ) ];
+		if ( ! tabs.some( tab => tab.dataset.panelTab === name ) ) { return; }
+		// Keep the panels mounted so searches, field values and scroll positions survive a tab switch.
+		tabs.forEach( tab => {
+			const tabName = tab.dataset.panelTab;
+			const active = tabName === name;
+			tab.setAttribute( 'aria-selected', String( active ) );
+			tab.tabIndex = active ? 0 : -1;
+			const panel = document.getElementById( 'lieve-' + tabName + '-panel' );
+			if ( active && tabName === 'seo' && panel?.hidden ) {
+				panel.querySelectorAll( 'details[open]' ).forEach( section => { section.open = false; } );
+			}
+			if ( panel ) { panel.hidden = ! active; }
+		} );
 		if ( [ 'seo', 'page-markup' ].includes( name ) && activeClassId ) { activeClassId = null; classWorkspace?.breakGroup(); renderInspector(); renderCanvasStyles(); }
 	}
+
 	document.querySelectorAll( '[data-panel-tab]' ).forEach( ( button ) => {
 		button.addEventListener( 'click', () => showWorkspacePanel( button.dataset.panelTab ) );
 		button.addEventListener( 'keydown', ( event ) => {
 			if ( ! [ 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End' ].includes( event.key ) ) { return; }
 			event.preventDefault(); const tabs = Array.from( document.querySelectorAll( '[data-panel-tab]' ) ), index = tabs.indexOf( button );
-			const next = window.LieveWorkspace.gridTabIndex( event.key, index, tabs.length, 2 );
+			const next = window.LieveWorkspace.gridTabIndex( event.key, index, tabs.length, 1 );
 			showWorkspacePanel( tabs[ next ].dataset.panelTab ); tabs[ next ].focus( { preventScroll: true } );
 		} );
 	} );
+	const navigatorRail = app.querySelector( '.lieve-navigator-rail' );
+	if ( navigatorRail && window.ResizeObserver ) {
+		new ResizeObserver( () => {
+			const compact = window.getComputedStyle( navigatorRail ).flexDirection === 'row';
+			const orientation = compact ? 'horizontal' : 'vertical';
+			if ( navigatorRail.getAttribute( 'aria-orientation' ) === orientation ) { return; }
+			navigatorRail.setAttribute( 'aria-orientation', orientation );
+		} ).observe( navigatorRail );
+	}
+	const structureHelp = app.querySelector( '.lieve-structure-help' );
+	structureHelp?.addEventListener( 'click', () => {
+		const expanded = structureHelp.getAttribute( 'aria-expanded' ) === 'true';
+		structureHelp.setAttribute( 'aria-expanded', String( ! expanded ) );
+		document.getElementById( 'lieve-structure-instructions' ).classList.toggle( 'screen-reader-text', expanded );
+	} );
+	function setDrawer( name ) {
+		if ( name ) { app.dataset.drawer = name; } else { delete app.dataset.drawer; }
+		panelResize?.syncDrawers();
+	}
 	function closeDrawers( restoreFocus = false ) {
 		const drawer = app.dataset.drawer; const documentOpen = app.classList.contains( 'is-document-open' );
-		delete app.dataset.drawer; app.classList.remove( 'is-document-open' );
+		setDrawer(); app.classList.remove( 'is-document-open' );
 		document.querySelectorAll( '[data-toggle-drawer], [data-toggle-document]' ).forEach( button => button.setAttribute( 'aria-expanded', 'false' ) );
 		if ( restoreFocus && ( drawer || documentOpen ) ) {
 			const opener = document.querySelector( drawer ? '[data-toggle-drawer="' + drawer + '"]' : '[data-toggle-document]' );
 			if ( opener?.getClientRects().length ) { opener.focus( { preventScroll: true } ); }
 		}
 	}
-	document.querySelectorAll( '[data-toggle-drawer]' ).forEach( ( button ) => button.addEventListener( 'click', () => { const name = button.dataset.toggleDrawer; const open = app.dataset.drawer !== name; closeDrawers(); if ( open ) { app.dataset.drawer = name; button.setAttribute( 'aria-expanded', 'true' ); } } ) );
+	document.querySelectorAll( '[data-toggle-drawer]' ).forEach( ( button ) => button.addEventListener( 'click', () => { const name = button.dataset.toggleDrawer; const open = app.dataset.drawer !== name; closeDrawers(); if ( open ) { setDrawer( name ); button.setAttribute( 'aria-expanded', 'true' ); } } ) );
 	document.querySelector( '[data-toggle-document]' )?.addEventListener( 'click', ( event ) => { const open = ! app.classList.contains( 'is-document-open' ); closeDrawers(); app.classList.toggle( 'is-document-open', open ); event.currentTarget.setAttribute( 'aria-expanded', String( open ) ); } );
 	onEditorDocuments( 'keydown', ( event ) => { if ( event.key === 'Escape' && ! event.defaultPrevented && ! event.isComposing && event.keyCode !== 229 ) { closeDrawers( true ); } } );
 	bindElementSearch( document.getElementById( 'lieve-element-search' ) );
@@ -1088,7 +1144,7 @@
 		const button = event.target.closest( '[data-device]' ); if ( ! button ) { return; }
 		const retainField = inspector.contains( document.activeElement );
 		richTextController?.flush(); codeFields?.flush(); classWorkspace?.breakGroup();
-		liveEdit = null; styleDevice = button.dataset.device; updateBreakpointPreview( config.breakpoints );
+		liveEdit = null; styleDevice = button.dataset.device; updateBreakpointPreview( config.breakpoints, true );
 		const active = app.querySelector( '[data-device="' + styleDevice + '"]' );
 		if ( ! retainField ) { active?.focus( { preventScroll: true } ); }
 	} );
@@ -1123,7 +1179,7 @@
 		if ( event.key !== 'ContextMenu' && ! ( event.shiftKey && event.key === 'F10' ) ) { return; }
 		const target = event.target.closest( '.lieve-tree-row[data-id], .lieve-editor-node[data-id]' ); if ( ! target ) { return; }
 		const tree = target.closest?.( '#lieve-structure' );
-		event.preventDefault(); const rect = viewport && target.ownerDocument === canvas.ownerDocument ? viewport.toParent( target.getBoundingClientRect() ) : target.getBoundingClientRect(); openContextMenu( target.dataset.id, rect.left + 16, rect.top + 20 );
+		event.preventDefault(); const rect = viewport && target.ownerDocument === canvas.ownerDocument ? viewport.toParent( target.getBoundingClientRect() ) : target.getBoundingClientRect(); openContextMenu( target.dataset.id, rect.left + 16, rect.top + 20, null, { keyboard: true } );
 		if ( tree && tree === structure ) { contextReturnFocus = tree.querySelector( '.lieve-tree-row[data-id="' + window.CSS.escape( target.dataset.id ) + '"]' ); }
 	}
 	app.addEventListener( 'keydown', handleEditorContextKey );
@@ -1214,7 +1270,7 @@
 		if ( event.key === 'Escape' && contextMenu && ! contextMenu.hidden ) { event.preventDefault(); closeContextMenu( true ); return; }
 		if ( event.key === '/' && ! event.metaKey && ! event.ctrlKey && ! [ 'INPUT', 'TEXTAREA', 'SELECT' ].includes( event.target.tagName ) && ! event.target.isContentEditable && ! app.querySelector( '.lieve-template-modal:not([hidden])' ) && conditionsModal?.hidden !== false && templateModal?.hidden !== false ) {
 			event.preventDefault(); showWorkspacePanel( 'elements' );
-			if ( window.matchMedia( '(max-width: 900px)' ).matches ) { closeDrawers(); app.dataset.drawer = 'elements'; document.querySelector( '[data-toggle-drawer="elements"]' )?.setAttribute( 'aria-expanded', 'true' ); }
+			if ( window.matchMedia( '(max-width: 900px)' ).matches ) { closeDrawers(); setDrawer( 'elements' ); document.querySelector( '[data-toggle-drawer="elements"]' )?.setAttribute( 'aria-expanded', 'true' ); }
 			document.getElementById( 'lieve-element-search' )?.focus(); return;
 		}
 		if ( event.key === 'Escape' && conditionsModal && ! conditionsModal.hidden ) {

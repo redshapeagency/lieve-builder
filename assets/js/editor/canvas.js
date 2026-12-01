@@ -881,6 +881,11 @@
 			handlePreviewInteraction( event );
 			selectElement( eventTarget( event ).node.id );
 			if ( lieveContext.selectedListingPosition ) { updateSelectionOutline(); }
+		} );
+		wrapper.addEventListener( 'dblclick', event => {
+			if ( ! event.isTrusted || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || controlRegistry?.resolve( event.target ) ) { return; }
+			updateSelectionOutline();
+			if ( lieveContext.canvasEditing?.openText( event.target ) ) { event.preventDefault(); event.stopPropagation(); wrapper.ownerDocument.getSelection()?.removeAllRanges(); }
 		} ); }
 
 		return wrapper;
@@ -1135,19 +1140,23 @@
 	}
 
 	function updateSelectionOutline() {
-		if ( ! lieveContext.selectionOutline ) { lieveContext.selectionOutline = document.createElement( 'div' ); lieveContext.selectionOutline.className = 'lieve-selection-outline'; lieveContext.selectionOutline.setAttribute( 'aria-hidden', 'true' ); lieveContext.selectionOutline.innerHTML = '<span></span>'; lieveContext.app.appendChild( lieveContext.selectionOutline ); }
+		if ( ! lieveContext.selectionOutline ) { lieveContext.selectionOutline = document.createElement( 'div' ); lieveContext.selectionOutline.className = 'lieve-selection-outline'; lieveContext.selectionOutline.setAttribute( 'aria-hidden', 'true' ); lieveContext.app.appendChild( lieveContext.selectionOutline ); }
 		let roots = lieveContext.state.selectedId ? Array.from( lieveContext.canvas.querySelectorAll( '[data-editor-root="' + window.CSS.escape( lieveContext.state.selectedId ) + '"]' ) ) : [];
 		const projected = listingProjection?.outline();
 		if ( projected ) { roots = projected; }
 		else if ( roots.some( root => root.closest?.( '[data-lieve-listing-item][data-listing-position]' ) ) ) { const all = roots; const position = lieveContext.selectedListingPosition || roots[0]?.closest( '[data-lieve-listing-item]' )?.dataset.listingPosition; roots = roots.filter( root => root.closest( '[data-lieve-listing-item]' )?.dataset.listingPosition === position ); roots = [ roots[0] || all[0] ]; all.forEach( root => root.classList.toggle( 'is-selected', roots.includes( root ) ) ); }
 		observeSelectionLayout( roots );
 		const rects = roots.map( ( root ) => lieveContext.viewport ? lieveContext.viewport.toParent( root.getBoundingClientRect() ) : root.getBoundingClientRect() ).filter( ( rect ) => rect.width && rect.height );
-		if ( ! rects.length ) { lieveContext.selectionOutline.hidden = true; return; }
+		if ( ! rects.length ) { lieveContext.selectionOutline.hidden = true; lieveContext.canvasEditing?.sync( null, null, '' ); return; }
 		const rect = { left: Math.min( ...rects.map( ( item ) => item.left ) ), right: Math.max( ...rects.map( ( item ) => item.right ) ), top: Math.min( ...rects.map( ( item ) => item.top ) ), bottom: Math.max( ...rects.map( ( item ) => item.bottom ) ) }; const stage = lieveContext.viewport ? lieveContext.viewport.bounds() : lieveContext.canvas.closest( '.lieve-stage-scroll' ).getBoundingClientRect();
 		const left = Math.max( rect.left, stage.left ); const right = Math.min( rect.right, stage.right ); const top = Math.max( rect.top, stage.top + ( lieveContext.viewport ? 0 : 20 ) ); const bottom = Math.min( rect.bottom, stage.bottom );
 		lieveContext.selectionOutline.hidden = right <= left || bottom <= top;
 		Object.assign( lieveContext.selectionOutline.style, { left: left + 'px', top: top + 'px', width: ( right - left ) + 'px', height: ( bottom - top ) + 'px' } );
-		const node = lieveContext.findNode( lieveContext.state.document.children, lieveContext.state.selectedId ); lieveContext.selectionOutline.querySelector( 'span' ).textContent = node?.props.editorLabel || lieveContext.labels[ node?.type ] || '';
+		const node = lieveContext.findNode( lieveContext.state.document.children, lieveContext.state.selectedId );
+		const stageBounds = ( lieveContext.viewport?.stage || lieveContext.canvas.closest( '.lieve-stage-scroll' ) ).getBoundingClientRect();
+		lieveContext.canvasEditing?.sync( roots.length === 1 ? roots[0] : null, lieveContext.selectionOutline.hidden ? null : {
+			visible: { left, right, top, bottom }, full: rect, stage: stageBounds, canvas: stage,
+		}, node?.props.editorLabel || lieveContext.labels[ node?.type ] || '' );
 	}
 
 	function renderCanvasElement( key ) {

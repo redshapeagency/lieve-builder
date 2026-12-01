@@ -95,7 +95,11 @@
 			async refresh( shouldApply = () => true, owner = null ) {
 				if ( previewOwner && previewOwner !== owner ) { return false; }
 				const ticket = generation;
-				if ( ! refreshing ) { refreshing = request( config.url + ( config.postId ? '?postId=' + config.postId : '' ) ).catch( error => { onError( error.message ); return null; } ).finally( () => { refreshing = null; } ); }
+				if ( ! refreshing ) {
+					const separator = config.url.includes( '?' ) ? '&' : '?';
+					const url = config.postId ? config.url + separator + 'postId=' + config.postId : config.url;
+					refreshing = request( url ).catch( error => { onError( error.message ); return null; } ).finally( () => { refreshing = null; } );
+				}
 				const result = await refreshing;
 				if ( result && ticket === generation && ( ! previewOwner || previewOwner === owner ) && shouldApply() ) { saved = result.data; revision = result.revision; active = result.activeIds; storageError = null; onChange(); return true; }
 				return false;
@@ -150,7 +154,7 @@
 			entries = options.map( ( option, index ) => {
 			if ( previous.has( option ) ) { return { ...previous.get( option ), index }; }
 			const button = document.createElement( 'button' ); button.type = 'button'; button.className = 'lieve-ds-select-option'; button.tabIndex = -1; button.textContent = option.textContent; button.disabled = option.disabled;
-			button.setAttribute( 'role', 'option' ); button.addEventListener( 'click', () => choose( option ) ); return { option, button, index };
+			button.setAttribute( 'role', 'option' ); button.addEventListener( 'click', event => choose( option, event.detail > 0 ) ); return { option, button, index };
 			} );
 			list.textContent = ''; entries.forEach( entry => list.appendChild( entry.button ) );
 			return true;
@@ -166,6 +170,7 @@
 			find.hidden = ! editableInput && select.options.length < 8;
 			// Dynamic labels (for example canvas Fit) must also update cached choices.
 			entries.forEach( entry => { if ( entry.button.textContent !== entry.option.textContent ) { entry.button.textContent = entry.option.textContent; } entry.button.disabled = entry.option.disabled; } );
+			if ( trigger.disabled ) { close(); }
 			if ( ! menu.hidden ) {
 				render( true ); position();
 				if ( changed && focused ) { if ( visible.length ) { highlight( Math.max( 0, visible.findIndex( entry => entry.option === focused.option ) ) ); } else { search.focus( { preventScroll: true } ); find.hidden = false; } }
@@ -173,7 +178,15 @@
 		}
 		function highlight( index, focus = true ) {
 			active = index; entries.forEach( entry => entry.button.classList.toggle( 'is-over', visible[ active ] === entry ) );
-			if ( focus && visible[ active ] ) { visible[ active ].button.focus(); visible[ active ].button.scrollIntoView( { block: 'nearest' } ); }
+			if ( focus && visible[ active ] ) {
+				const button = visible[ active ].button;
+				button.focus( { preventScroll: true } );
+				const row = button.getBoundingClientRect();
+				const viewport = list.getBoundingClientRect();
+				if ( row && viewport ) {
+					list.scrollTop += Math.max( 0, row.bottom - viewport.bottom ) + Math.min( 0, row.top - viewport.top );
+				}
+			}
 		}
 		function render( preserveFocus = false ) {
 			const term = search.value.trim().toLocaleLowerCase();
@@ -184,36 +197,69 @@
 		}
 		function position() {
 			if ( menu.hidden ) { return; }
-			const anchorRect = ( anchor || trigger ).getBoundingClientRect(); const bounds = container.getBoundingClientRect(); const clip = layer.getBoundingClientRect();
-			const left = Math.max( 8, clip.left + 8 ); const right = Math.min( window.innerWidth - 8, clip.right - 8 ); const top = Math.max( 8, clip.top + 8 ); const bottom = Math.min( window.innerHeight - 8, clip.bottom - 8 );
+			const anchorRect = ( anchor || trigger ).getBoundingClientRect();
+			const bounds = container.getBoundingClientRect();
+			const clip = layer.getBoundingClientRect();
+			const clipLeft = clip.left + layer.clientLeft;
+			const clipTop = clip.top + layer.clientTop;
+			const left = Math.max( 8, clipLeft + 8 );
+			const right = Math.min( window.innerWidth - 8, clipLeft + layer.clientWidth - 8 );
+			const top = Math.max( 8, clipTop + 8 );
+			const bottom = Math.min( window.innerHeight - 8, clipTop + layer.clientHeight - 8 );
+			if ( ! anchorRect.width || anchorRect.bottom <= top || anchorRect.top >= bottom || right <= left || bottom <= top ) { close(); return; }
 			menu.style.width = Math.min( anchorRect.width, right - left ) + 'px'; menu.style.maxHeight = '340px';
 			const below = bottom - anchorRect.bottom - 4; const above = anchorRect.top - top - 4; const upwards = below < menu.offsetHeight && above > below;
 			menu.style.maxHeight = Math.max( 0, Math.min( 340, upwards ? above : below ) ) + 'px';
-			menu.style.left = Math.max( left, Math.min( anchorRect.left, right - menu.offsetWidth ) ) - bounds.left - container.clientLeft + 'px';
-			menu.style.top = ( upwards ? anchorRect.top - menu.offsetHeight - 4 : anchorRect.bottom + 4 ) - bounds.top - container.clientTop + 'px';
+			// The overlay uses content coordinates, including the manager's scroll offset.
+			menu.style.left = Math.max( left, Math.min( anchorRect.left, right - menu.offsetWidth ) ) - bounds.left - container.clientLeft + container.scrollLeft + 'px';
+			menu.style.top = ( upwards ? anchorRect.top - menu.offsetHeight - 4 : anchorRect.bottom + 4 ) - bounds.top - container.clientTop + container.scrollTop + 'px';
 		}
-		function close( restore = false, focusTarget = editableInput || trigger ) { menu.hidden = true; menu.classList.remove( 'is-open' ); trigger.setAttribute( 'aria-expanded', 'false' ); if ( restore ) { focusTarget.focus( { preventScroll: true } ); } }
+		function close( restore = false, focusTarget = trigger, pointer = false ) {
+			if ( menu.hidden ) { return; }
+			menu.hidden = true;
+			menu.classList.remove( 'is-open' );
+			trigger.setAttribute( 'aria-expanded', 'false' );
+			listen( 'removeEventListener' );
+			if ( restore && focusTarget.isConnected !== false ) {
+				if ( pointer ) { trigger.classList.add( 'lieve-select-pointer-return' ); }
+				focusTarget.focus( { preventScroll: true } );
+			}
+		}
 		function open() {
 			update(); if ( trigger.disabled ) { return; }
 			// Options can be added, removed or reordered while this control stays mounted.
 			populate();
-			search.value = ''; render(); menu.hidden = false; position(); void menu.offsetWidth; menu.classList.add( 'is-open' ); trigger.setAttribute( 'aria-expanded', 'true' );
-			if ( ! find.hidden ) { search.focus(); } else { highlight( active ); }
+			search.value = ''; render(); menu.hidden = false; position(); if ( menu.hidden ) { return; }
+			menu.classList.add( 'is-open' ); trigger.setAttribute( 'aria-expanded', 'true' ); listen( 'addEventListener' );
+			if ( ! find.hidden || ! visible.length ) { find.hidden = false; search.focus( { preventScroll: true } ); } else { highlight( active ); }
 		}
-		function choose( option ) {
+		function choose( option, pointer = false ) {
 			const index = Array.from( select.options ).indexOf( option );
 			if ( index < 0 ) { update(); return; }
 			if ( menu.hidden || trigger.disabled || select.disabled || editableInput?.disabled || editableInput?.readOnly || option.disabled || option.hidden ) { return; }
+			// Change listeners may immediately replace the inspector and this menu.
+			close( true, trigger, pointer );
 			select.selectedIndex = index;
 			if ( editableInput ) { editableInput.value = select.value; editableInput.dispatchEvent( new Event( 'input', { bubbles: true } ) ); editableInput.dispatchEvent( new Event( 'change', { bubbles: true } ) ); }
-			update(); select.dispatchEvent( new Event( 'input', { bubbles: true } ) ); select.dispatchEvent( new Event( 'change', { bubbles: true } ) ); close( true );
+			update(); select.dispatchEvent( new Event( 'input', { bubbles: true } ) ); select.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 		}
 		// Re-clicking the chevron closes the list, not starts editing its text field.
 		// Keep a real focus target for subsequent Tab/keyboard use; never blur to body.
-		function click() { if ( menu.hidden ) { open(); } else { close( true, trigger ); } }
-		function triggerKey( event ) { if ( menu.hidden && [ 'ArrowDown', 'ArrowUp' ].includes( event.key ) ) { event.preventDefault(); event.stopPropagation(); open(); } }
+		function clearPointerReturn() { trigger.classList.remove( 'lieve-select-pointer-return' ); }
+		function keepMenuFocus( event ) {
+			// WebKit can focus the enclosing dialog on pointer-down, closing the menu before click.
+			if ( ! menu.hidden && event.button === 0 ) { event.preventDefault(); }
+		}
+		function click( event ) { if ( menu.hidden ) { open(); } else { close( true, trigger, event.detail > 0 ); } }
+		function triggerKey( event ) {
+			clearPointerReturn();
+			if ( event.isComposing || event.keyCode === 229 ) { return; }
+			if ( event.repeat && [ 'Enter', ' ' ].includes( event.key ) ) { event.preventDefault(); return; }
+			if ( menu.hidden && [ 'ArrowDown', 'ArrowUp' ].includes( event.key ) ) { event.preventDefault(); event.stopPropagation(); open(); }
+		}
 		function menuKey( event ) {
-			if ( event.key === 'Escape' ) { event.preventDefault(); event.stopPropagation(); close( true ); }
+			if ( event.isComposing || event.keyCode === 229 ) { return; }
+			if ( event.key === 'Escape' ) { event.preventDefault(); event.stopPropagation(); close( true, editableInput || trigger ); }
 			else if ( event.key === 'Tab' ) { close( true ); }
 			else if ( [ 'ArrowDown', 'ArrowUp', 'Home', 'End' ].includes( event.key ) ) {
 				if ( event.target === search && [ 'Home', 'End' ].includes( event.key ) ) { return; }
@@ -224,15 +270,39 @@
 		function filter() { render(); position(); }
 		function outside( event ) { if ( ! menu.hidden && ! menu.contains( event.target ) && ! trigger.contains( event.target ) ) { close(); } }
 		function blur() { close(); }
-		function scroll( event ) { if ( ! menu.contains( event.target ) ) { position(); } }
-		trigger.addEventListener( 'click', click ); trigger.addEventListener( 'keydown', triggerKey ); menu.addEventListener( 'keydown', menuKey ); search.addEventListener( 'input', filter ); select.addEventListener( 'change', update );
-		outsideRoots.forEach( root => { root.addEventListener( 'pointerdown', outside, true ); root.addEventListener( 'click', outside, true ); } );
-		window.addEventListener( 'blur', blur ); window.addEventListener( 'resize', position ); window.addEventListener( 'scroll', scroll, true ); layer.addEventListener( 'scroll', scroll, true ); update();
+		function scroll( event ) {
+			if ( event.target !== window && menu.contains( event.target ) ) { return; }
+			if ( event.target.getBoundingClientRect && event.target.contains( trigger ) ) {
+				const clip = event.target.getBoundingClientRect();
+				const rect = trigger.getBoundingClientRect();
+				if ( clip && ( rect.bottom <= clip.top || rect.top >= clip.bottom ) ) { close(); return; }
+			}
+			position();
+		}
+		function listen( method ) {
+			outsideRoots.forEach( root => {
+				[ 'pointerdown', 'click', 'focusin' ].forEach( type => root[ method ]( type, outside, true ) );
+			} );
+			window[ method ]( 'blur', blur ); window[ method ]( 'resize', position ); window[ method ]( 'scroll', scroll, true ); layer[ method ]( 'scroll', scroll, true );
+		}
+		trigger.addEventListener( 'pointerdown', keepMenuFocus );
+		trigger.addEventListener( 'click', click );
+		trigger.addEventListener( 'keydown', triggerKey );
+		trigger.addEventListener( 'blur', clearPointerReturn );
+		menu.addEventListener( 'keydown', menuKey ); search.addEventListener( 'input', filter ); select.addEventListener( 'change', update ); update();
 		return {
 			close,
 			refresh: update,
 			setDisabled( disabled ) { select.disabled = disabled; update(); if ( disabled ) { close(); } },
-			destroy() { close(); menu.remove(); trigger.removeEventListener( 'click', click ); trigger.removeEventListener( 'keydown', triggerKey ); select.removeEventListener( 'change', update ); outsideRoots.forEach( root => { root.removeEventListener( 'pointerdown', outside, true ); root.removeEventListener( 'click', outside, true ); } ); window.removeEventListener( 'blur', blur ); window.removeEventListener( 'resize', position ); window.removeEventListener( 'scroll', scroll, true ); layer.removeEventListener( 'scroll', scroll, true ); },
+			destroy() {
+				close();
+				menu.remove();
+				trigger.removeEventListener( 'pointerdown', keepMenuFocus );
+				trigger.removeEventListener( 'click', click );
+				trigger.removeEventListener( 'keydown', triggerKey );
+				trigger.removeEventListener( 'blur', clearPointerReturn );
+				select.removeEventListener( 'change', update );
+			},
 		};
 	}
 
@@ -739,7 +809,7 @@
 				root.querySelectorAll( '.lieve-ds-toolbar, .lieve-ds-workspace, .lieve-ds-footer' ).forEach( item => { item.inert = false; } );
 				categoryEditor?.refresh();
 				variableList?.refresh();
-				if ( wasOpen && trigger?.isConnected ) { trigger.focus(); }
+				if ( wasOpen && trigger?.isConnected ) { trigger.focus( { preventScroll: true } ); }
 			};
 			if ( ! wasOpen || immediate || window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches ) { finish(); }
 			else { actionCloseTimer = window.setTimeout( finish, 220 ); }
@@ -749,7 +819,7 @@
 			actionSelect?.destroy(); actionSelect = null;
 			actionColour?.destroy(); actionColour = null;
 			window.clearTimeout( actionCloseTimer ); window.cancelAnimationFrame( actionOpenFrame ); actionCloseTimer = actionOpenFrame = 0;
-			actionTrigger = ! actionLayer.hidden && actionTrigger ? actionTrigger : document.activeElement; actionCommit = callback; actionClosing = false;
+			actionTrigger = ! actionLayer.hidden && actionTrigger ? actionTrigger : presentation.opener || document.activeElement; actionCommit = callback; actionClosing = false;
 			actionContent.inert = false; actionLayer.classList.remove( 'is-visible' ); actionLayer.dataset.dsAction = presentation.type || 'tokens';
 			actionLayer.querySelector( '[role="dialog"]' ).setAttribute( 'aria-label', heading );
 			actionContent.innerHTML = '<form data-ds-action-form><header>' + ( presentation.icon ? '<span class="lieve-ds-action-heading-icon">' + presentation.icon + '</span>' : '' ) + '<div class="lieve-ds-action-heading"><h3>' + esc( heading ) + '</h3>' + ( presentation.description ? '<p>' + esc( presentation.description ) + '</p>' : '' ) + '</div><button type="button" class="lieve-ds-icon" data-ds-action-close aria-label="Close">' + icons.close + '</button></header><div class="lieve-ds-action-body">' + content + '<p data-ds-action-error role="alert"></p></div><footer><button type="button" class="lieve-conditions-cancel" data-ds-action-close>' + ( presentation.readOnly ? 'Close' : 'Cancel' ) + '</button>' + ( presentation.readOnly ? '' : '<button type="submit" class="lieve-conditions-save">' + esc( label ) + '</button>' ) + '</footer></form>';
@@ -759,10 +829,12 @@
 			if ( window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches ) { actionLayer.classList.add( 'is-visible' ); }
 			else { void actionLayer.offsetWidth; actionOpenFrame = window.requestAnimationFrame( () => { actionOpenFrame = 0; if ( ! actionLayer.hidden && ! actionClosing ) { actionLayer.classList.add( 'is-visible' ); } } ); }
 			actionContent.querySelectorAll( '[data-ds-action-close]' ).forEach( button => button.addEventListener( 'click', () => closeAction() ) );
-			const form = actionContent.querySelector( 'form' ); const customSelect = form.querySelector( '[data-ds-custom-select]' ); if ( customSelect ) { actionSelect = createActionSelect( customSelect, actionLayer ); }
+			const panel = actionLayer.querySelector( '[role="dialog"]' );
+			const form = actionContent.querySelector( 'form' ); const customSelect = form.querySelector( '[data-ds-custom-select]' ); if ( customSelect ) { actionSelect = createActionSelect( customSelect, panel, panel ); }
 			form.addEventListener( 'submit', event => { event.preventDefault(); if ( actionClosing || actionLayer.hidden || ! actionCommit ) { return; } try { actionCommit( new FormData( form ) ); closeAction(); sync( true ); } catch ( error ) { actionContent.querySelector( '[data-ds-action-error]' ).textContent = error.message; } } );
 			if ( onInput ) { form.addEventListener( 'input', () => onInput( new FormData( form ), form ) ); onInput( new FormData( form ), form ); }
-			( form.querySelector( 'input,select,textarea' ) || actionLayer.querySelector( '[role="dialog"]' ) ).focus();
+			const field = form.querySelector( 'input:not([type="hidden"]):not([hidden]):enabled, textarea:not([hidden]):enabled, select:not([hidden]):enabled, .lieve-ds-select-trigger:enabled' );
+			( field || panel ).focus( { preventScroll: true } );
 		}
 		const actionField = ( label, name, value = '', extra = '' ) => '<label class="lieve-ds-field"><span>' + esc( label ) + '</span><input name="' + name + '" value="' + esc( value ) + '"' + extra + '></label>';
 		function deleteItems( ids ) {
@@ -864,18 +936,18 @@
 				} catch ( failure ) { preview.innerHTML = '<p class="lieve-ds-help">Review the settings to preview your variants.</p>'; count.textContent = 'Not ready'; submit.disabled = true; error.textContent = failure.message; }
 			};
 		}
-		function generateScale() {
+		function generateScale( opener ) {
 			const color = current(); const build = form => model.generateVariants( draft, color.id, { type: String( form.get( 'type' ) ), amounts: String( form.get( 'amounts' ) ), prefix: String( form.get( 'prefix' ) ) } );
 			const content = '<div class="lieve-ds-scale-fields"><div class="lieve-ds-scale-grid"><div class="lieve-ds-field"><span>Variant type</span><select id="' + root.id + '-color-scale-type" name="type" aria-label="Variant type" data-ds-custom-select data-ds-select-kind="types"><option value="tint">Tint · lighter</option><option value="shade">Shade · darker</option><option value="alpha">Transparency</option></select></div>' + actionField( 'Suffix prefix', 'prefix', 'tint', ' required maxlength="40" placeholder="e.g. tint, shade, alpha"' ) + '</div>' + actionField( 'Percentages', 'amounts', '10, 25, 50, 75, 90', ' required placeholder="e.g. 10, 25, 50, 75, 90"' ) + '<p class="lieve-ds-help">Separate percentages with commas. Up to 50 variants per parent color, including existing variants.</p></div><section class="lieve-ds-scale-preview" aria-label="Generated colors preview"><header><span>' + icons.color + 'Generated variants</span><small data-ds-scale-count></small></header><div class="lieve-ds-scale-preview-list" data-ds-scale-preview></div><p>Linked to <code>--' + esc( color.name ) + '</code> with color-mix(). Parent light and dark changes update the whole scale.</p></section><p class="lieve-ds-scale-note">Generate updates the draft. Save Colors to publish it on your website.</p>';
-			action( 'Generate Color Scale', content, 'Generate Variants', form => { draft = build( form ).data; }, variantPreview( build, color ), { type: 'color-scale', icon: icons.scale, description: 'Preview linked tints, shades and transparency before adding them.' } );
+			action( 'Generate Color Scale', content, 'Generate Variants', form => { draft = build( form ).data; }, variantPreview( build, color ), { opener, type: 'color-scale', icon: icons.scale, description: 'Preview linked tints, shades and transparency before adding them.' } );
 		}
-		function generateHarmony() {
+		function generateHarmony( opener ) {
 			const color = current(); const build = form => model.generateVariants( draft, color.id, { harmony: String( form.get( 'harmony' ) ) } );
 			const content = '<div class="lieve-ds-scale-fields"><div class="lieve-ds-field"><span>Harmony</span><select id="' + root.id + '-color-harmony" name="harmony" aria-label="Harmony" data-ds-custom-select data-ds-select-kind="harmonies"><option value="analogous">Analogous</option><option value="complementary">Complementary</option><option value="split">Split complementary</option><option value="triadic">Triadic</option><option value="tetradic">Tetradic</option></select></div><p class="lieve-ds-help">Relative HSL colors follow their parent, including its dark value. A browser with relative color support is required.</p></div><section class="lieve-ds-scale-preview" aria-label="Generated harmony preview"><header><span>' + icons.color + 'Generated variants</span><small data-ds-scale-count></small></header><div class="lieve-ds-scale-preview-list" data-ds-scale-preview></div><p>Linked to <code>--' + esc( color.name ) + '</code>. Choose a harmony to preview its colors.</p></section><p class="lieve-ds-scale-note">Generate updates the draft. Save Colors to publish it on your website.</p>';
-			action( 'Generate Color Harmonies', content, 'Generate Harmonies', form => { draft = build( form ).data; }, variantPreview( build, color ), { type: 'color-scale', icon: icons.color, description: 'Create a coordinated set of colors linked to the parent.' } );
+			action( 'Generate Color Harmonies', content, 'Generate Harmonies', form => { draft = build( form ).data; }, variantPreview( build, color ), { opener, type: 'color-scale', icon: icons.color, description: 'Create a coordinated set of colors linked to the parent.' } );
 		}
 
-		function generateVariableScale() {
+		function generateVariableScale( opener ) {
 			function build( form ) {
 				const next = model.clone( draft ); const prefix = String( form.get( 'prefix' ) ).trim(); const value = String( form.get( 'value' ) ).trim(); const factors = String( form.get( 'factors' ) ).split( ',' ).map( text => text.trim() );
 				if ( ! model.validName( prefix ) || ! model.safeValue( value ) || factors.length > 40 || factors.some( text => ! text || ! Number.isFinite( Number( text ) ) || Number( text ) < 0 || Number( text ) > 100 ) ) { throw new Error( 'Use a valid name, a safe CSS value and up to 40 multipliers between 0 and 100.' ); }
@@ -898,7 +970,7 @@
 					const result = build( values ); preview.innerHTML = result.created.map( item => '<div><code>--' + esc( item.name ) + '</code><code>' + esc( item.value ) + '</code></div>' ).join( '' );
 					count.textContent = result.created.length + ' variables'; error.textContent = ''; submit.disabled = false;
 				} catch ( failure ) { preview.innerHTML = '<p class="lieve-ds-help">Complete the scale settings to see the generated variables.</p>'; count.textContent = 'Not ready'; error.textContent = failure.message; submit.disabled = true; }
-			}, { type: 'variable-scale', icon: icons.scale, description: 'Create a linked set of reusable CSS values.' } );
+			}, { opener, type: 'variable-scale', icon: icons.scale, description: 'Create a linked set of reusable CSS values.' } );
 		}
 		function rename( token, property, name ) {
 			name = name.replace( classes ? /^\./ : /^--/, '' ).trim(); const old = token[ property ]; if ( old === name ) { return; }
@@ -975,9 +1047,9 @@
 			else if ( button.hasAttribute( 'data-ds-remove-alias' ) ) { const alias = button.dataset.dsRemoveAlias; action( 'Remove Previous Name', '<p>Existing references to <code>' + prefix + esc( alias ) + '</code> will stop working after saving. Remove its compatibility alias?</p>', 'Remove Alias', () => { const token = currentVariant() || current(); token.aliases = token.aliases.filter( name => name !== alias ); } ); }
 			else if ( button.hasAttribute( 'data-ds-move' ) ) { action( 'Move Selected Definitions', '<label class="lieve-ds-field"><span>Destination</span><select id="' + root.id + '-move-group" name="group" aria-label="Destination" data-ds-custom-select data-ds-select-kind="' + ( colors ? 'palettes' : 'categories' ) + '">' + groupOptions( groupId === '*' ? '' : groupId ) + '</select></label>', 'Move', form => { draft[ kind ].forEach( item => { if ( selected.has( item.id ) ) { item[ groupKey ] = String( form.get( 'group' ) ); } } ); } ); }
 			else if ( button.hasAttribute( 'data-ds-add-variant' ) ) { const parent = current(); const used = model.names( draft ); let suffix = 'variant'; for ( let index = 2; used.has( parent.name + '-' + suffix ); index++ ) { suffix = 'variant-' + index; } const variant = { id: model.newId(), suffix, type: 'tint', amount: 20, conditions: [], aliases: [] }; parent.variants.push( variant ); selectedVariant = variant.id; sync( true ); }
-			else if ( button.hasAttribute( 'data-ds-generate' ) ) { generateScale(); }
-			else if ( button.hasAttribute( 'data-ds-harmony' ) ) { generateHarmony(); }
-			else if ( button.hasAttribute( 'data-ds-variable-scale' ) ) { generateVariableScale(); }
+			else if ( button.hasAttribute( 'data-ds-generate' ) ) { generateScale( button ); }
+			else if ( button.hasAttribute( 'data-ds-harmony' ) ) { generateHarmony( button ); }
+			else if ( button.hasAttribute( 'data-ds-variable-scale' ) ) { generateVariableScale( button ); }
 			else if ( button.hasAttribute( 'data-ds-import' ) ) { q( '[data-ds-file]' ).click(); }
 			else if ( button.hasAttribute( 'data-ds-save' ) ) {
 				if ( ! dirty() ) { return; }
@@ -1035,6 +1107,7 @@
 			opened = true; const ticket = ++openGeneration;
 			if ( itemId && draft[ kind ].some( item => item.id === itemId ) ) { selectedId = itemId; selectedVariant = null; if ( current().trashed ) { groupId = '__trash'; } revealVariable( itemId ); }
 			if ( colors ) { service.mode( mode ); } openButton?.setAttribute( 'aria-expanded', 'true' ); dialog?.open( trigger ); sync( true );
+			if ( dialog ) { root.scrollTop = 0; root.scrollLeft = 0; }
 			if ( dirty() ) { return; }
 			const checking = 'Checking saved definitions… Your draft stays editable.'; messageStatus( checking );
 			const checked = await api.refresh();

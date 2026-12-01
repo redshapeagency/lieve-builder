@@ -19,6 +19,13 @@ function lieve_workspace_icon( $name ) {
 		'paste' => '<rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8m-8 4h5"/>',
 		'trash' => '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/>',
 		'html' => '<path d="m8 8-4 4 4 4m8-8 4 4-4 4M14 4l-4 16"/>',
+		'structure' => '<path d="M5 4v14m0-11h6m-6 10h6"/><rect x="11" y="4" width="10" height="6" rx="1.5"/><rect x="11" y="14" width="10" height="6" rx="1.5"/>',
+		'search' => '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/>',
+		'canvas' => '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="7" y="8" width="10" height="8" rx="1"/>',
+		'panel-left' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14m-4-9h2m-2 3h2"/>',
+		'panel-right' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14m2-9h2m-2 3h2"/>',
+		'add-elements' => '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12h8M12 8v8"/>',
+		'site-tools' => '<path d="M4 6h7m4 0h5M4 12h12m4 0h1M4 18h3m4 0h9"/><circle cx="13" cy="6" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>',
 		'widgets' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
 		'components' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="6.5" r="3.5"/><path d="m6.5 14 4 7h-8Z"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
 		'interactive' => '<path d="m8 8 4.5 12 2.2-5.3 5.3-2.2Z M8 2v2M2 8h2m.5-3.5 1.4 1.4M14 4l-1.4 1.4M4 14l1.4-1.4"/>',
@@ -35,6 +42,49 @@ function lieve_element_category_icon( $group ) {
 	if ( isset( $workspace[ $group ] ) ) { return lieve_workspace_icon( $workspace[ $group ] ); }
 	$elements = array( 'Layout' => 'layout', 'Basic' => 'heading', 'Navigation' => 'menu', 'Media' => 'image', 'Forms' => 'form', 'Single' => 'file', 'Query' => 'filter', 'Advanced' => 'code', 'Integrations' => 'globe', 'WooCommerce · Store' => 'commerce' );
 	return lieve_element_icon( $elements[ $group ] ?? 'layout' );
+}
+
+/** The rail keeps task destinations in reach while its panels scroll independently. */
+function lieve_render_editor_navigation() {
+	$tabs = array(
+		'elements' => array( __( 'Elements', 'lieve-builder' ), 'add-elements' ),
+		'structure' => array( __( 'Structure', 'lieve-builder' ), 'structure' ),
+		'seo' => array( __( 'SEO', 'lieve-builder' ), 'search' ),
+		'page-markup' => array( __( 'Markup', 'lieve-builder' ), 'html' ),
+		'site' => array( __( 'Site tools', 'lieve-builder' ), 'site-tools' ),
+	);
+	?>
+	<div class="lieve-workspace-tabs lieve-navigator-rail" role="tablist" aria-orientation="vertical" aria-label="<?php esc_attr_e( 'Workspace panels', 'lieve-builder' ); ?>">
+		<?php foreach ( $tabs as $id => $tab ) : ?>
+			<button type="button" role="tab" id="lieve-<?php echo esc_attr( $id ); ?>-tab" data-panel-tab="<?php echo esc_attr( $id ); ?>" aria-controls="lieve-<?php echo esc_attr( $id ); ?>-panel" aria-selected="<?php echo 'elements' === $id ? 'true' : 'false'; ?>" tabindex="<?php echo 'elements' === $id ? '0' : '-1'; ?>"><?php echo lieve_workspace_icon( $tab[1] ); ?><span><?php echo esc_html( $tab[0] ); ?></span></button>
+		<?php endforeach; ?>
+	</div>
+	<?php
+}
+
+/** Each site-level editor retains its existing modal trigger and permissions. */
+function lieve_render_editor_site_tools( $is_template, $post_id ) {
+	$tools = array(
+		'breakpoints' => array( __( 'Breakpoints', 'lieve-builder' ), __( 'Responsive widths and base styles', 'lieve-builder' ) ),
+		'variables' => array( __( 'Variables', 'lieve-builder' ), __( 'Shared CSS values', 'lieve-builder' ) ),
+		'classes' => array( __( 'Classes', 'lieve-builder' ), __( 'Reusable rules for elements', 'lieve-builder' ) ),
+		'colors' => array( __( 'Colors', 'lieve-builder' ), __( 'Palettes and color variants', 'lieve-builder' ) ),
+	);
+	if ( $is_template ) {
+		$tools['conditions'] = array( __( 'Template conditions', 'lieve-builder' ), __( 'Where this template appears', 'lieve-builder' ) );
+	}
+	foreach ( $tools as $id => $tool ) :
+		$is_conditions = 'conditions' === $id;
+		$trigger = $is_conditions ? 'lieve-editor-conditions-open' : 'lieve-' . $id . '-open';
+		$count = $is_conditions ? count( lieve_get_template_conditions( $post_id ) ) : 0;
+		?>
+		<button type="button" class="lieve-workspace-tool" id="<?php echo esc_attr( $trigger ); ?>" aria-haspopup="dialog" aria-controls="lieve-<?php echo esc_attr( $id ); ?>-modal" aria-label="<?php echo esc_attr( $tool[0] ); ?>">
+			<?php echo lieve_workspace_icon( $id ); ?>
+			<span class="lieve-site-tool-label"><strong><?php echo esc_html( $tool[0] ); ?></strong><small><?php echo esc_html( $tool[1] ); ?></small></span>
+			<?php if ( $is_conditions ) : ?><span class="lieve-workspace-tool-badge" id="lieve-editor-condition-count" aria-hidden="true"<?php echo $count ? '' : ' hidden'; ?>><?php echo esc_html( $count ); ?></span><?php endif; ?>
+			<svg class="lieve-site-tool-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+		</button>
+	<?php endforeach;
 }
 
 function lieve_sanitize_pinned_elements( $value ) {

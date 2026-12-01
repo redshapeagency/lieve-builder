@@ -280,8 +280,12 @@ function lieve_template_list_conditions_modal() {
 /** Presentation data shared by the first paint and live library updates. */
 function lieve_template_rule_display( $row ) {
 	$targets = array();
-	if ( 'archive' === $row['type'] ) { foreach ( $row['archiveTypes'] as $type ) { $targets[] = lieve_archive_condition_types()[ $type ] ?? $type; } }
-	foreach ( array_merge( $row['values'], $row['archivePostTypes'], $row['archiveTerms'] ) as $value ) {
+	if ( 'archive' === $row['type'] ) {
+		foreach ( $row['archiveTypes'] ?? array( $row['archiveType'] ?? 'all' ) as $type ) {
+			$targets[] = lieve_archive_condition_types()[ $type ] ?? $type;
+		}
+	}
+	foreach ( array_merge( $row['values'], $row['archivePostTypes'] ?? array(), $row['archiveTerms'] ?? array() ) as $value ) {
 		if ( 'individual' === $row['type'] ) { $targets[] = ( get_the_title( (int) $value ) ?: __( 'Untitled', 'lieve-builder' ) ) . ' #' . $value; }
 		elseif ( false !== strpos( $value, '::' ) ) {
 			list( $tax, $term ) = explode( '::', $value, 2 ); $object = 'all' !== $term ? get_term( (int) $term, $tax ) : null;
@@ -290,7 +294,7 @@ function lieve_template_rule_display( $row ) {
 	}
 	$description = $targets ? array( implode( ', ', array_unique( $targets ) ) ) : array();
 	if ( $row['includeChildren'] ) { $description[] = __( 'including children', 'lieve-builder' ); }
-	if ( $row['hookName'] ) { $description[] = $row['hookName'] . ' (' . $row['hookPriority'] . ')'; }
+	if ( ! empty( $row['hookName'] ) ) { $description[] = $row['hookName'] . ' (' . $row['hookPriority'] . ')'; }
 	return array(
 		'action'      => $row['action'],
 		'actionLabel' => 'exclude' === $row['action'] ? __( 'Exclude', 'lieve-builder' ) : __( 'Include', 'lieve-builder' ),
