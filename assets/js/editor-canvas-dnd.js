@@ -26,12 +26,13 @@
 			const axis = parent?.axis || 'y', coordinate = axis === 'x' ? point.x : point.y;
 			const start = axis === 'x' ? target.rect.left : target.rect.top, size = axis === 'x' ? target.rect.width : target.rect.height;
 			const edge = Math.min( 10, size * .18 );
-			// Populated layouts retain child slots across first/last gaps. Only
-			// their narrow outer-left boundary deliberately targets the ancestor.
 			const childHit = target.children?.some( child => child.id !== source && inside( child.rect, point ) );
 			const populated = target.children?.some( child => child.id !== source && child.rect );
 			const lane = previous?.parentId === target.id ? 4 : previous?.parentId === ( parent?.id || null ) ? 8 : 6;
-			const outerEdge = point.x <= target.rect.left + lane && ( coordinate <= start + edge || coordinate >= start + size - edge );
+			// Leave room for both outer edges of a horizontal row. The narrow
+			// cross-axis gutter keeps flush children available as destinations.
+			const gutter = axis === 'x' ? point.y - target.rect.top : point.x - target.rect.left;
+			const outerEdge = gutter <= lane && ( coordinate <= start + edge || coordinate >= start + size - edge );
 			if ( target.nestable && inside( target.rect, point ) && ! outerEdge && ( childHit || populated || coordinate > start + edge && coordinate < start + size - edge ) ) { return visit( target, target.children ); }
 			let middle = start + size / 2;
 			if ( previous?.parentId === ( parent?.id || null ) ) {
@@ -189,6 +190,7 @@
 		const registry = () => controller.canvasIdentity();
 		const opaque = value => value?.reason === 'preview-contents-unmapped' || value?.identity?.context?.contents === 'unmapped';
 		const selectable = value => value?.status === 'resolved' && ! opaque( value ) && typeof value.identity?.selectId === 'string';
+		const widget = ( element, value ) => value?.identity?.selectId && registry().widget?.( element, value.identity );
 		function report( code ) { sample( 'errors', { code } ); try { onError( Object.assign( new Error( 'Canvas drag unavailable (' + code + ').' ), { code } ) ); } catch ( error ) { /* Cleanup cannot be vetoed by diagnostics. */ } }
 		function validSession() {
 			if ( ! session || state !== 'mounted' || session.model !== context.state.document || context.state.saving || viewport.frame.contentDocument !== doc || ! viewport.frame.isConnected || ! surface?.isConnected || ! canvas.isConnected || viewport.canvas !== canvas || surface.parentElement !== viewport.frame.parentElement ) { return false; }
@@ -196,7 +198,8 @@
 			if ( session.native ) { return ! stats.destroyed && stats.generation === session.generation && stats.registrations === session.registrations && session.source.current() && context.state.draggingId === session.id; }
 			if ( ! surface.hasPointerCapture( session.pointerId ) ) { return false; }
 			const source = registry().resolve( session.element );
-			return ! stats.destroyed && stats.generation === session.generation && stats.registrations === session.registrations && selectable( source ) && source.identity.instance === session.instance && source.identity.selectId === session.id && context.state.draggingId === ( phase === 'pending' ? null : session.id );
+			return ! stats.destroyed && stats.generation === session.generation && ( selectable( source ) || widget( session.element, source ) || session.handle && [ 'resolved', 'opaque' ].includes( source.status ) ) &&
+				source.identity.instance === session.instance && source.identity.selectId === session.id && context.state.draggingId === ( phase === 'pending' ? null : session.id );
 		}
 		function indexGeometry() {
 			const elements = new Map(), models = new Map(), parents = new Map();
@@ -206,23 +209,25 @@
 			function visit( element ) {
 				const result = registry().resolve( element ), identity = result.identity;
 				if ( result.via === 'direct' && identity?.selectId && models.has( identity.selectId ) ) {
-					const rect = element.getBoundingClientRect();
+					const rect = ( widget( element, result )?.box || element ).getBoundingClientRect();
 					if ( ! elements.has( identity.selectId ) || rect.width > 0 && rect.height > 0 ) { elements.set( identity.selectId, element ); }
 				}
-				if ( opaque( result ) || result.status === 'opaque' || result.via === 'direct' && identity && ! context.canNest( identity.type ) && element.children.length === 0 ) { return; }
+				if ( result.reason === 'preview-contents-unmapped' || result.status === 'opaque' || result.via === 'direct' && identity && ! context.canNest( identity.type ) && element.children.length === 0 ) { return; }
 				for ( const child of element.children ) { visit( child ); }
 			}
-			visit( canvas ); data.scans++; return { elements, models, parents, nodes: [], layout: new Map() };
+			visit( canvas ); data.scans++;
+			return { elements, models, parents, nodes: [], layout: new Map(), registrations: registry().stats().registrations };
 		}
 		function measure() {
 			geometry.layout.clear();
 			const walk = nodes => nodes.map( node => {
 				const element = geometry.elements.get( node.id ), value = element && registry().resolve( element );
 				if ( ! element || ! value?.identity ) { return { id: node.id, children: [] }; }
-				const rect = viewport.toParent( element.getBoundingClientRect() ), css = doc.defaultView.getComputedStyle( element );
+				const box = widget( element, value )?.box || element;
+				const rect = viewport.toParent( box.getBoundingClientRect() ), css = doc.defaultView.getComputedStyle( box );
 				const matrix = new win.DOMMatrixReadOnly( css.transform === 'none' ? undefined : css.transform );
 				const unsupported = ! matrix.is2D || matrix.b || matrix.c || matrix.a <= 0 || matrix.d <= 0 || css.perspective && css.perspective !== 'none' || css.rotate && css.rotate !== 'none' && css.rotate !== '0deg' || css.scale && css.scale !== 'none' && ! /^(?:1|1 1)$/.test( css.scale ) || css.translate && css.translate !== 'none' && css.translate.split( /\s+/ ).length > 2 || css.position === 'fixed' || css.position === 'absolute' || css.order && css.order !== '0' || css.gridColumnStart && css.gridColumnStart !== 'auto' || css.gridRowStart && css.gridRowStart !== 'auto' || css.gridAutoFlow?.includes( 'dense' ) || css.writingMode && css.writingMode !== 'horizontal-tb' || css.direction === 'rtl';
-				const blocked = opaque( value ) || unsupported;
+				const blocked = opaque( value ) && box === element || unsupported;
 				const result = { id: node.id, element, blocked, rect: rect.width > 0 && rect.height > 0 ? rect : null,
 					nestable: ! blocked && node.type !== 'component' && context.canNest( node.type ),
 					axis: css.display.includes( 'flex' ) && css.flexDirection.startsWith( 'row' ) || css.display.includes( 'grid' ) && ! css.gridAutoFlow?.startsWith( 'column' ) ? 'x' : 'y',
@@ -242,8 +247,13 @@
 		function refresh( force = false ) {
 			if ( ! validSession() ) { cancel( 'stale' ); return null; }
 			const started = performance.now(), point = session.point, hit = hitAt( point.x, point.y );
+			if ( geometry.registrations !== registry().stats().registrations ) {
+				geometry = indexGeometry();
+				dirtyGeometry = true;
+				session.validation = null;
+			}
 			const emptyRoot = session.kind === 'insert' && ! context.state.document.children.length && hit.status === 'unmanaged' && hit.identity?.via === 'boundary' && hit.identity.identity?.kind === 'empty-canvas';
-			if ( ! emptyRoot && hit.status !== 'canvas' && ( ! selectable( hit.identity ) || ! geometry.elements.has( hit.identity.identity.selectId ) || context.containsId( geometry.models.get( session.id ), hit.identity.identity.selectId ) ) ) { hide(); return null; }
+			if ( ! emptyRoot && hit.status !== 'canvas' && ( ! ( selectable( hit.identity ) || widget( hit.element, hit.identity ) ) || ! geometry.elements.has( hit.identity.identity.selectId ) || context.containsId( geometry.models.get( session.id ), hit.identity.identity.selectId ) ) ) { hide(); return null; }
 			// Current paint target plus frame/scroll changes invalidate cached measurements.
 			const frameRect = viewport.frame.getBoundingClientRect(), root = doc.scrollingElement;
 			// Legacy toParent() owns the viewport scale, but not an extra parent CSS
@@ -253,7 +263,7 @@
 			const signature = [ frameRect.left, frameRect.top, frameRect.width, frameRect.height, root?.scrollTop, root?.scrollLeft, viewport.stage.scrollTop, viewport.stage.scrollLeft ].join( ':' );
 			if ( signature !== session.signature ) { dirtyGeometry = true; session.signature = signature; }
 			const paintedId = hit.identity?.identity?.selectId, paintedElement = geometry.elements.get( paintedId ), cached = geometry.layout.get( paintedId )?.rect;
-			if ( paintedElement && cached ) { const current = viewport.toParent( paintedElement.getBoundingClientRect() ); if ( [ 'left', 'top', 'width', 'height' ].some( key => current[ key ] !== cached[ key ] ) ) { dirtyGeometry = true; } }
+			if ( paintedElement && cached ) { const current = viewport.toParent( ( widget( hit.element, hit.identity )?.box || paintedElement ).getBoundingClientRect() ); if ( [ 'left', 'top', 'width', 'height' ].some( key => current[ key ] !== cached[ key ] ) ) { dirtyGeometry = true; } }
 			if ( force || dirtyGeometry ) { measure(); }
 			const bounds = viewport.bounds(), targetId = hit.identity?.identity?.selectId;
 			if ( targetId && ( ! geometry.layout.has( targetId ) || geometry.layout.get( targetId ).blocked ) ) { hide(); return null; }
@@ -357,13 +367,14 @@
 				sample( 'moves', { at: started, ms: performance.now() - started } );
 			} catch ( error ) { cancel( 'error' ); report( 'DRAG_START_FAILED' ); }
 		}
-		function pointerDown( event, hit ) {
-			if ( state !== 'mounted' || session || ! event.isTrusted || event.pointerType !== 'mouse' || event.button !== 0 || ! event.isPrimary || ! selectable( hit.identity ) || context.state.draggingId || context.state.saving ) { return; }
-			const started = performance.now(), resolved = registry().resolve( hit.element ); if ( ! selectable( resolved ) || resolved.identity.instance !== hit.identity.identity.instance ) { return; }
+		function pointerDown( event, hit, handle = false ) {
+			if ( state !== 'mounted' || session || ! event.isTrusted || event.pointerType !== 'mouse' || event.button !== 0 || ! event.isPrimary || context.state.draggingId || context.state.saving ) { return; }
+			const started = performance.now(), resolved = registry().resolve( hit.element ), preview = widget( hit.element, resolved );
+			if ( ! ( selectable( resolved ) || preview || handle && [ 'resolved', 'opaque' ].includes( resolved.status ) ) || resolved.identity?.instance !== hit.identity?.identity?.instance ) { return; }
 			try {
 				const stats = registry().stats(), id = resolved.identity.selectId;
 				if ( ! context.findNode( context.state.document.children, id ) ) { return; }
-				session = { id, element: hit.element, instance: resolved.identity.instance, generation: stats.generation, registrations: stats.registrations, model: context.state.document, origin: { x: event.clientX, y: event.clientY }, point: { x: event.clientX, y: event.clientY }, pointerId: event.pointerId };
+				session = { id, element: preview?.host || hit.element, handle, instance: resolved.identity.instance, generation: stats.generation, model: context.state.document, origin: { x: event.clientX, y: event.clientY }, point: { x: event.clientX, y: event.clientY }, pointerId: event.pointerId };
 				phase = 'pending'; data.lastSource = id; suppressClick = false;
 				listen( listeners, owner, 'pointermove', pointerMove, { capture: true, passive: false } ); listen( listeners, owner, 'pointerup', pointerUp, true );
 				listen( listeners, owner, 'pointercancel', e => { if ( e.pointerId === session?.pointerId ) { cancel( 'pointercancel' ); } }, true );
@@ -376,6 +387,12 @@
 				if ( win.ResizeObserver ) { resize = new win.ResizeObserver( invalidate ); resize.observe( canvas ); resize.observe( viewport.frame ); }
 				surface.setPointerCapture( event.pointerId ); sample( 'acquisitions', { ms: performance.now() - started } );
 			} catch ( error ) { cancel( 'capture-failed' ); report( 'DRAG_ACQUIRE_FAILED' ); }
+		}
+		function selectionPointerDown( event, root ) {
+			const identity = registry().resolve( root );
+			if ( ! app.contains( event.currentTarget ) || ! identity.identity?.selectId || identity.identity.selectId !== context.state.selectedId ) { return; }
+			pointerDown( event, { element: root, identity }, true );
+			if ( session?.pointerId === event.pointerId && session.handle ) { event.preventDefault(); }
 		}
 		// Called only by creation-bound Structure/catalogue closures, never by a
 		// DataTransfer decoder, DOM selector, child event or public start-by-ID API.
@@ -462,7 +479,7 @@
 					// pointer gesture must not inherit its post-drag click suppression.
 					listen( guards, owner, 'pointerdown', event => { if ( event.isTrusted && event.button === 0 && event.isPrimary ) { suppressClick = false; nativeEnded = null; } }, true );
 				} return true; },
-			pointerDown, invalidate, cancel, ...( external ? { nativeMouseDown } : {} ),
+			pointerDown, selectionPointerDown, invalidate, cancel, ...( external ? { nativeMouseDown } : {} ),
 			click( event ) { if ( suppressClick ) { suppressClick = false; event.preventDefault(); event.stopImmediatePropagation(); return true; } return false; },
 			suspend() { cancel( 'suspended' ); nativeEnded = null; if ( state !== 'destroyed' ) { state = 'suspended'; } },
 			resume() { if ( state === 'suspended' ) { state = 'mounted'; } },

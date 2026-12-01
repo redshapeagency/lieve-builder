@@ -2,7 +2,7 @@
 	'use strict';
 	/** Trusted renderer registrations only. Never infer identity from authored attributes. */
 	function createCanvasIdentity( { root, readDocument } ) {
-		let records = new WeakMap(), owners = new WeakMap(), model = readDocument();
+		let records = new WeakMap(), owners = new WeakMap(), widgets = new WeakMap(), model = readDocument();
 		const guarded = new Set();
 		let generation = 0, sequence = 0, registrations = 0, destroyed = false;
 		const validOwner = owner => {
@@ -48,12 +48,23 @@
 		}
 		return Object.freeze( {
 			owner, register, resolve,
+			setWidgetBox( host, box ) { if ( validOwner( records.get( host )?.token ) && host === box?.parentElement ) { widgets.set( host, box ); } },
+			widget( element, identity ) {
+				// A preview can move only its enclosing widget. Its markup never
+				// provides the ID, nesting rights, or a new interaction capability.
+				for ( let host = element; host && host !== root; host = host.parentElement ) {
+					const box = widgets.get( host ), token = records.get( host )?.token;
+					if ( box?.parentElement === host && validOwner( token ) && owners.get( token ).identity === identity && ( element === host || box.contains( element ) ) ) { return { host, box }; }
+					if ( records.has( host ) && owners.get( token )?.identity !== identity ) { break; }
+				}
+				return null;
+			},
 			ownerFor( element ) { const token = records.get( element )?.token; return validOwner( token ) ? token : null; },
 			active( element ) { return validOwner( records.get( element )?.token ); },
 			parent( element ) { return owners.get( records.get( element )?.token )?.parent || null; },
 			invalidateMany, invalidate( element ) { invalidateMany( [ element ] ); },
 			reset() { if ( destroyed ) { return; } guarded.forEach( record => { record.current = null; } ); guarded.clear(); generation++; model = readDocument(); },
-			destroy() { destroyed = true; guarded.clear(); records = new WeakMap(); owners = new WeakMap(); root = model = readDocument = null; },
+			destroy() { destroyed = true; guarded.clear(); records = new WeakMap(); owners = new WeakMap(); widgets = new WeakMap(); root = model = readDocument = null; },
 			stats() { return Object.freeze( { generation, registrations, instances: sequence, guards: guarded.size, destroyed } ); },
 		} );
 	}
@@ -797,7 +808,9 @@
 		if ( node.type === 'template' ) { context.templateId = node.props?.templateId || null; }
 		if ( listing || node.props?.savedQuery ) { context.queryId = listing ? node.props.listing.query || null : node.props.savedQuery; }
 		if ( node.type === 'slot' ) { context.slotKey = node.props?.slotKey || node.id; }
-		if ( listing || ! [ 'section', 'container', 'block', 'div', 'slot', 'heading', 'button', 'image', 'spacer' ].includes( node.type ) ) { context.contents = 'unmapped'; }
+		const plainRichText = node.type === 'text' && typeof node.props?.content === 'string' &&
+			node.props.content === config.elements?.text?.defaults?.content && ! /[<&\r\n]/.test( node.props.content );
+		if ( listing || ! plainRichText && ! [ 'section', 'container', 'block', 'div', 'slot', 'heading', 'button', 'text-basic', 'text-link', 'icon', 'divider', 'image', 'spacer' ].includes( node.type ) ) { context.contents = 'unmapped'; }
 		const listingModel = listingProjection?.api.active() && listing ? lieveContext.state.document : null;
 		const listingKey = listingModel ? listingAuthorityKey( node ) : null, queryRevision = config.queryRevision;
 		const owner = registry.owner( { id: node.id, selectId: node.id, type: node.type, kind: listing ? 'listing' : node.type,
@@ -824,10 +837,28 @@
 				visual.textContent = props.content ?? '';
 				break;
 			case 'button':
+			case 'text-link':
 				visual = document.createElement( 'a' );
-				visual.className = 'lieve-editor-button';
+				if ( node.type === 'button' ) { visual.className = 'lieve-editor-button'; }
 				visual.href = props.url || '#';
 				visual.textContent = props.label ?? '';
+				break;
+			case 'text-basic':
+				visual = document.createElement( 'div' );
+				visual.textContent = props.content ?? '';
+				break;
+			case 'text':
+				if ( ! plainRichText ) { visual = previewVisual( node, owner ); break; }
+				visual = document.createElement( 'div' );
+				visual.appendChild( document.createElement( 'p' ) ).textContent = props.content;
+				break;
+			case 'icon':
+				visual = document.createElement( 'span' );
+				visual.setAttribute( 'role', 'img' );
+				visual.textContent = props.symbol ?? '★';
+				break;
+			case 'divider':
+				visual = document.createElement( 'hr' );
 				break;
 			case 'image':
 				visual = document.createElement( 'figure' );
@@ -944,6 +975,17 @@
 		} );
 	}
 
+	function previewHint( node, visual, message ) {
+		const hint = visual.ownerDocument.createElement( 'div' );
+		hint.dataset.editorUi = '';
+		hint.className = 'lieve-editor-preview-message';
+		hint.textContent = message;
+		prepareEditorRoot( hint, node, true );
+		visual.innerHTML = '';
+		visual.appendChild( hint );
+		return hint;
+	}
+
 	function handlePreviewInteraction( event ) {
 		const summary = event.target.closest( 'summary' );
 		if ( summary?.parentElement.matches( 'details' ) ) { togglePreviewDetails( summary.parentElement ); }
@@ -998,11 +1040,16 @@
 		let phpRecord = ! passiveCode && lieveContext.executeCodePreview( node ) ? lieveContext.phpPreviewSources.get( node.id ) : null;
 		if ( ! passiveCode && lieveContext.executeCodePreview( node ) && ( ! phpRecord || phpRecord.source !== lieveContext.codeSource( node ) ) ) { phpRecord = { source: lieveContext.codeSource( node ), consumed: false }; lieveContext.phpPreviewSources.set( node.id, phpRecord ); }
 		const isCurrent = () => { const current = lieveContext.findNode( lieveContext.state.document.children, node.id ); return current && previewKey( current ) === key; };
+		const standardWidget = node.type !== 'html' && ! lieveContext.listingEditor?.enabled( node ) && ! [ 'component', 'template', 'shortcode', 'content', 'post-content' ].includes( node.type );
+		function showHint( message ) {
+			const hint = previewHint( node, visual, message );
+			if ( standardWidget ) { canvasIdentity().setWidgetBox( visual, hint ); }
+		}
 		function display( html, exact = true ) {
 			window.LieveListings?.destroy( visual );
 			controlRegistry?.forget( visual );
 			const rawHtml = node.type === 'html' && ! lieveContext.styles?.htmlHasWrapper( lieveContext.findNode( lieveContext.state.document.children, node.id ) || node );
-			visual.innerHTML = rawHtml ? html || '' : html || '<div data-editor-ui class="lieve-editor-preview-message">Configure this element in the properties panel.</div>';
+			visual.innerHTML = html || '';
 			const fragments = new Map(); const comments = document.createTreeWalker( visual, 128 );
 			for ( let comment = comments.nextNode(); comment; comment = comments.nextNode() ) {
 				const match = comment.data.match( /^lieve-html-(start|end):([a-zA-Z0-9_-]+)$/ ); if ( ! match ) { continue; }
@@ -1027,11 +1074,20 @@
 				if ( ! sheet ) { sheet = owner.createElement('style'); sheet.dataset.componentPreview = node.id; owner.head.insertBefore(sheet, owner.getElementById('lieve-canvas-styles')); } sheet.textContent = componentStyles;
 			}
 			visual.querySelectorAll( 'style[data-lieve-styles]' ).forEach( ( item ) => item.remove() );
+			if ( standardWidget ) {
+				const root = Array.from( visual.children ).find( child => child.dataset.editorRoot === node.id );
+				if ( root ) { canvasIdentity().setWidgetBox( visual, root ); }
+			}
+			if ( ! html && ! rawHtml ) { showHint( 'Configure this element in the properties panel.' ); }
 			if ( exact || node.type === 'dropdown' ) { registerPreviewControls( node, visual ); }
 			window.LieveListings?.mount( visual, true );
 			if ( exact ) { window.LieveCodePreview?.mount( visual, { binding: portalBinding, select: id => { if ( ! portalBinding.current() ) return; lieveContext.closeContextMenu(); selectElement( id ); }, contextMenu: ( id, x, y, origin ) => { if ( portalBinding.current() ) { lieveContext.openContextMenu( id, x, y ); lieveContext.contextReturnFocus = origin; } }, resize: () => { updateSelectionOutline(); lieveContext.canvasDrag?.invalidate(); } } ); }
 			revealSelectedPreview();
 			if ( visual.isConnected ) { renderCanvasStyles(); }
+		}
+		if ( node.type === 'html' && ! lieveContext.styles?.htmlHasWrapper( node ) && ! ( node.props?.content || node.props?.customCss || node.props?.customJs ) ) {
+			showHint( 'Add code in the Content panel.' );
+			return;
 		}
 		// A PHP fragment with live PHP preview off is not a faithful rendered page.
 		// Never display stripped PHP branches or raw CSS as if it were the result.
@@ -1042,16 +1098,17 @@
 		}
 		if ( phpRecord && typeof phpRecord.html === 'string' ) { display( phpRecord.html ); return; }
 		if ( lieveContext.elementPreviews.has( key ) ) { display( lieveContext.elementPreviews.get( key ) ); return; }
-		if ( lieveContext.latestPreviews.has( node.id ) ) { display( lieveContext.latestPreviews.get( node.id ), false ); }
+		const hasPrevious = lieveContext.latestPreviews.has( node.id );
+		if ( hasPrevious ) { display( lieveContext.latestPreviews.get( node.id ), false ); }
 		else if ( node.type === 'html' ) { visual.innerHTML = '<div data-editor-ui class="lieve-code-preview-loading" role="status" aria-label="Loading Custom Code preview"><span aria-hidden="true"></span></div>'; }
-		else { visual.innerHTML = '<div data-editor-ui class="lieve-editor-preview-message">Loading ' + lieveContext.escapeHtml( lieveContext.labels[ node.type ] || node.type ) + '…</div>'; }
+		else { showHint( node.props?.editorLabel || lieveContext.labels[ node.type ] || node.type ); }
 		if ( ! lieveContext.config.elementPreviewUrl ) { if ( ! lieveContext.latestPreviews.has( node.id ) ) { visual.innerHTML = '<div data-editor-ui class="lieve-editor-preview-message">The preview is unavailable. Reload the editor to try again.</div>'; } return; }
 		let job = old && old.key === key && ! old.controller.signal.aborted ? old : null;
 		if ( ! job ) {
 			job = { key, controller: new AbortController() };
 			lieveContext.previewJobs.set( node.id, job );
 			job.promise = ( async () => {
-				if ( ! immediate ) { await new Promise( ( resolve ) => { job.timer = window.setTimeout( resolve, node.type === 'html' ? 450 : 140 ); job.controller.signal.addEventListener( 'abort', resolve, { once: true } ); } ); }
+				if ( ! immediate && ( hasPrevious || node.type === 'html' ) ) { await new Promise( ( resolve ) => { job.timer = window.setTimeout( resolve, node.type === 'html' ? 450 : 140 ); job.controller.signal.addEventListener( 'abort', resolve, { once: true } ); } ); }
 				if ( job.controller.signal.aborted ) { return null; }
 				// Successful results are reused above. An aborted/failed live request
 				// must not silently fall back to a passive, PHP-stripped response.
@@ -1146,17 +1203,22 @@
 		if ( projected ) { roots = projected; }
 		else if ( roots.some( root => root.closest?.( '[data-lieve-listing-item][data-listing-position]' ) ) ) { const all = roots; const position = lieveContext.selectedListingPosition || roots[0]?.closest( '[data-lieve-listing-item]' )?.dataset.listingPosition; roots = roots.filter( root => root.closest( '[data-lieve-listing-item]' )?.dataset.listingPosition === position ); roots = [ roots[0] || all[0] ]; all.forEach( root => root.classList.toggle( 'is-selected', roots.includes( root ) ) ); }
 		observeSelectionLayout( roots );
+		const node = lieveContext.findNode( lieveContext.state.document.children, lieveContext.state.selectedId );
+		const name = node?.props.editorLabel || lieveContext.labels[ node?.type ] || '';
 		const rects = roots.map( ( root ) => lieveContext.viewport ? lieveContext.viewport.toParent( root.getBoundingClientRect() ) : root.getBoundingClientRect() ).filter( ( rect ) => rect.width && rect.height );
-		if ( ! rects.length ) { lieveContext.selectionOutline.hidden = true; lieveContext.canvasEditing?.sync( null, null, '' ); return; }
+		if ( ! rects.length ) {
+			lieveContext.selectionOutline.hidden = true;
+			lieveContext.canvasEditing?.sync( roots.length === 1 ? roots[0] : null, null, name );
+			return;
+		}
 		const rect = { left: Math.min( ...rects.map( ( item ) => item.left ) ), right: Math.max( ...rects.map( ( item ) => item.right ) ), top: Math.min( ...rects.map( ( item ) => item.top ) ), bottom: Math.max( ...rects.map( ( item ) => item.bottom ) ) }; const stage = lieveContext.viewport ? lieveContext.viewport.bounds() : lieveContext.canvas.closest( '.lieve-stage-scroll' ).getBoundingClientRect();
 		const left = Math.max( rect.left, stage.left ); const right = Math.min( rect.right, stage.right ); const top = Math.max( rect.top, stage.top + ( lieveContext.viewport ? 0 : 20 ) ); const bottom = Math.min( rect.bottom, stage.bottom );
 		lieveContext.selectionOutline.hidden = right <= left || bottom <= top;
 		Object.assign( lieveContext.selectionOutline.style, { left: left + 'px', top: top + 'px', width: ( right - left ) + 'px', height: ( bottom - top ) + 'px' } );
-		const node = lieveContext.findNode( lieveContext.state.document.children, lieveContext.state.selectedId );
 		const stageBounds = ( lieveContext.viewport?.stage || lieveContext.canvas.closest( '.lieve-stage-scroll' ) ).getBoundingClientRect();
 		lieveContext.canvasEditing?.sync( roots.length === 1 ? roots[0] : null, lieveContext.selectionOutline.hidden ? null : {
 			visible: { left, right, top, bottom }, full: rect, stage: stageBounds, canvas: stage,
-		}, node?.props.editorLabel || lieveContext.labels[ node?.type ] || '' );
+		}, name );
 	}
 
 	function renderCanvasElement( key ) {

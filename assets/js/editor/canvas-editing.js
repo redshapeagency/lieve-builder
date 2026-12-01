@@ -7,6 +7,7 @@
 	const capitalize = value => value[0].toUpperCase() + value.slice( 1 );
 	const clamp = ( value, low, high ) => Math.max( low, Math.min( value, high ) );
 	const pencil = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1L20 7.5a1.4 1.4 0 0 0 0-2l-1.5-1.5a1.4 1.4 0 0 0-2 0L5 15.5 4 20Z"/></svg>';
+	const dragGrip = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
 	const closeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
 
 	window.LieveEditorControllers['canvas-editing'] = function create( lieveContext ) {
@@ -20,12 +21,29 @@
 		lieveContext.app.querySelector( '.lieve-canvas-actions' ).appendChild( bar );
 		bar.hidden = true;
 		const label = bar.querySelector( '[data-canvas-selection-label]' );
+		const dragButton = document.createElement( 'button' );
+		dragButton.type = 'button'; dragButton.dataset.canvasDragHandle = '';
+		dragButton.setAttribute( 'aria-label', 'Move selected element' );
+		dragButton.setAttribute( 'aria-haspopup', 'menu' );
+		dragButton.title = 'Drag to move';
+		dragButton.innerHTML = dragGrip;
+		dragButton.hidden = true;
+		bar.prepend( dragButton );
 		const textButton = bar.querySelector( '[data-canvas-edit-text]' );
 		const spacingButton = bar.querySelector( '[data-canvas-edit-spacing]' );
 		const panel = layer.querySelector( '.lieve-canvas-edit-panel' );
 		const grips = layer.querySelector( '.lieve-canvas-spacing-handles' );
 		const fields = new Map();
-		let selected = null, editor = null, drag = null, position = null, disposed = false;
+		let selected = null, moveRoot = null, editor = null, drag = null, position = null, disposed = false;
+
+		dragButton.addEventListener( 'pointerdown', event => {
+			if ( moveRoot && ! event.defaultPrevented && ! event.ctrlKey && ! event.metaKey && ! event.altKey && ! event.shiftKey ) { lieveContext.canvasDrag?.selectionPointerDown?.( event, moveRoot ); }
+		} );
+		dragButton.addEventListener( 'click', event => {
+			if ( ! event.isTrusted || event.detail !== 0 || ! moveRoot ) { return; }
+			const rect = dragButton.getBoundingClientRect();
+			lieveContext.openContextMenu( lieveContext.state.selectedId, rect.left, rect.bottom + 5, dragButton, { keyboard: true } );
+		} );
 
 		function viewportActive() {
 			const viewport = lieveContext.viewport?.readiness?.();
@@ -86,7 +104,7 @@
 			fields.clear();
 			panel.replaceChildren();
 			panel.hidden = grips.hidden = true;
-			bar.hidden = layer.hidden;
+			bar.hidden = ! viewportActive() || layer.hidden && ! moveRoot;
 			textButton.setAttribute( 'aria-expanded', 'false' );
 			spacingButton.setAttribute( 'aria-expanded', 'false' );
 			if ( returnFocus ) {
@@ -248,15 +266,19 @@
 		function sync( root, geometry, name ) {
 			if ( disposed ) { return; }
 			selected = selection( root );
+			const identity = root && lieveContext.canvasIdentity().resolve( root ).identity;
+			const id = lieveContext.state.selectedId;
+			moveRoot = lieveContext.parentOwnedCanvas && identity?.selectId === id && lieveContext.findNode( lieveContext.state.document.children, id ) ? root : null;
+			dragButton.hidden = ! moveRoot;
 			position = geometry;
 			const focused = layer.contains( document.activeElement ) || bar.contains( document.activeElement );
 			layer.hidden = ! geometry || ! viewportActive();
-			bar.hidden = layer.hidden || editor?.kind === 'text';
-			textButton.hidden = ! textProperty( selected );
-			spacingButton.hidden = ! canSpace( selected );
+			bar.hidden = ! viewportActive() || ! geometry && ! moveRoot || editor?.kind === 'text';
+			textButton.hidden = ! geometry || ! textProperty( selected );
+			spacingButton.hidden = ! geometry || ! canSpace( selected );
 			label.textContent = name;
 			if ( editor && ( ! current( editor.owner ) || editor.kind === 'spacing' && ! spacingCurrent( editor ) ) ) { close(); if ( focused ) { focusCanvas(); } }
-			if ( layer.hidden && focused ) { focusCanvas(); }
+			if ( layer.hidden && focused && ( bar.hidden || ! bar.contains( document.activeElement ) ) ) { focusCanvas(); }
 			layout();
 		}
 

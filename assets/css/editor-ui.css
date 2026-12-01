@@ -553,6 +553,8 @@
 }
 #lieve-builder-app :is(.lieve-canvas-editing, .lieve-canvas-selection-bar) button > svg { width: 16px; height: 16px; }
 #lieve-builder-app .lieve-canvas-selection-bar > button { color: inherit; }
+#lieve-builder-app .lieve-canvas-selection-bar > [data-canvas-drag-handle] { cursor: grab; }
+#lieve-builder-app .lieve-canvas-selection-bar > [data-canvas-drag-handle]:active { cursor: grabbing; }
 #lieve-builder-app .lieve-canvas-selection-bar > button:is(:hover, [aria-expanded="true"]) {
 	background: var(--lv-surface-3);
 	color: var(--lv-text);

@@ -248,13 +248,15 @@ function lieve_editor_preview_has_php( $node ) {
 function lieve_editor_initial_previews( $post_id, $document ) {
 	$post = get_post( $post_id );
 	if ( ! $post || ! current_user_can( 'edit_post', $post_id ) || ! lieve_builder_supports_post_type( $post->post_type ) ) { return array(); }
-	$native = array( 'section', 'container', 'heading', 'button', 'image', 'spacer', 'block', 'div', 'slot' );
+	$native = array( 'section', 'container', 'heading', 'button', 'text-link', 'text-basic', 'icon', 'divider', 'image', 'spacer', 'block', 'div', 'slot' );
+	$default_text = lieve_element_registry()['text']['defaults']['content'] ?? null;
 	$previews = array(); $bytes = 0; $started = microtime( true ); $finished = false;
-	$walk = function( $nodes ) use ( &$walk, &$previews, &$bytes, &$finished, $started, $post, $native ) {
+	$walk = function( $nodes ) use ( &$walk, &$previews, &$bytes, &$finished, $started, $post, $native, $default_text ) {
 		foreach ( $nodes as $node ) {
 			if ( $finished || count( $previews ) >= 200 || microtime( true ) - $started > .075 ) { return; }
 			$image_preview = 'image' === ( $node['type'] ?? '' ) && ( ! empty( $node['props']['attachmentId'] ) || ! empty( $node['props']['caption'] ) || ! empty( $node['props']['imageLink'] ) || ! empty( $node['props']['imageSizes'] ) || ! empty( $node['props']['imageDecoding'] ) );
-			if ( ! $image_preview && in_array( $node['type'] ?? '', $native, true ) && ! ( function_exists( 'lieve_listing_enabled' ) && lieve_listing_enabled( $node ) ) ) { $walk( $node['children'] ?? array() ); continue; }
+			$plain_text = 'text' === ( $node['type'] ?? '' ) && is_string( $default_text ) && ( $node['props']['content'] ?? null ) === $default_text && ! preg_match( '/[<&\r\n]/', $default_text );
+			if ( ! $image_preview && ( $plain_text || in_array( $node['type'] ?? '', $native, true ) ) && ! ( function_exists( 'lieve_listing_enabled' ) && lieve_listing_enabled( $node ) ) ) { $walk( $node['children'] ?? array() ); continue; }
 			// Do not execute PHP in the admin HTML request or seed an inert PHP result
 			// that would suppress the explicit, authorized live-preview request.
 			if ( lieve_editor_preview_has_php( $node ) && function_exists( 'lieve_can_author_custom_code' ) && lieve_can_author_custom_code() && lieve_theme_setting( 'execute_php' ) ) { continue; }
