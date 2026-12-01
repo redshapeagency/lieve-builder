@@ -234,8 +234,8 @@ function lieve_render_settings_page() {
 	$tabs     = lieve_settings_tabs();
 	$active   = lieve_settings_active_tab( isset( $_GET['tab'] ) ? wp_unslash( $_GET['tab'] ) : '' );
 	?>
-	<div class="wrap lieve-admin-page lieve-design-page lieve-token-page lieve-settings-page">
-		<?php lieve_render_admin_header( __( 'Settings', 'lieve-builder' ), __( 'Configure your theme, shape the interface, and access your site tools.', 'lieve-builder' ) ); ?>
+	<div class="wrap lieve-admin-page lieve-design-page lieve-settings-page" data-color-mode="<?php echo esc_attr( function_exists( 'lieve_editor_color_mode' ) ? lieve_editor_color_mode() : 'light' ); ?>">
+		<?php lieve_render_admin_header( __( 'Settings', 'lieve-builder' ), __( 'Site defaults and builder preferences.', 'lieve-builder' ) ); ?>
 		<?php settings_errors( LIEVE_SETTINGS_OPTION ); ?>
 
 		<form class="lieve-settings-form lieve-settings-card lieve-ds-page-card" action="options.php" method="post" data-theme-settings>
@@ -244,7 +244,7 @@ function lieve_render_settings_page() {
 			<input type="hidden" name="<?php echo esc_attr( LIEVE_SETTINGS_OPTION ); ?>[breakpoint_mobile]" value="<?php echo esc_attr( $settings['breakpoint_mobile'] ); ?>">
 			<input type="hidden" name="<?php echo esc_attr( LIEVE_SETTINGS_OPTION ); ?>[remove_wp_classes]" value="<?php echo ! empty( $settings['remove_wp_classes'] ) ? '1' : '0'; ?>">
 			<div class="lieve-ds lieve-settings-workspace">
-				<nav class="lieve-settings-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Settings sections', 'lieve-builder' ); ?>">
+				<nav class="lieve-settings-tabs lieve-ui-tabs" role="tablist" aria-orientation="vertical" aria-label="<?php esc_attr_e( 'Settings sections', 'lieve-builder' ); ?>">
 					<?php foreach ( $tabs as $id => $label ) : ?>
 						<a href="<?php echo esc_url( admin_url( 'admin.php?page=lieve-settings&tab=' . $id ) ); ?>" role="tab" id="lieve-settings-tab-<?php echo esc_attr( $id ); ?>" aria-controls="lieve-settings-panel-<?php echo esc_attr( $id ); ?>" aria-selected="<?php echo $active === $id ? 'true' : 'false'; ?>" tabindex="<?php echo $active === $id ? '0' : '-1'; ?>" data-settings-tab="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></a>
 					<?php endforeach; ?>
@@ -293,7 +293,15 @@ function lieve_render_settings_page() {
 					<?php foreach ( array( 'accent_start' => __( 'Gradient start', 'lieve-builder' ), 'accent_end' => __( 'Gradient end', 'lieve-builder' ) ) as $key => $label ) : ?>
 						<div class="lieve-settings-row"><label for="lieve-setting-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label><div class="lieve-ds-field lieve-settings-value lieve-settings-color"><button type="button" data-setting-swatch="<?php echo esc_attr( $key ); ?>" aria-label="<?php echo esc_attr( sprintf( __( 'Choose %s color', 'lieve-builder' ), strtolower( $label ) ) ); ?>"></button><input id="lieve-setting-<?php echo esc_attr( $key ); ?>" data-setting data-setting-color="<?php echo esc_attr( $key ); ?>" data-setting-default="<?php echo esc_attr( lieve_theme_settings_defaults()[ $key ] ); ?>" name="<?php echo esc_attr( LIEVE_SETTINGS_OPTION . '[' . $key . ']' ); ?>" type="text" required pattern="#[a-fA-F0-9]{3}([a-fA-F0-9]{3})?" maxlength="7" spellcheck="false" autocomplete="off" placeholder="<?php echo esc_attr( lieve_theme_settings_defaults()[ $key ] ); ?>" value="<?php echo esc_attr( $settings[ $key ] ); ?>"></div></div>
 					<?php endforeach; ?>
-					<div class="lieve-settings-row"><div><strong><?php esc_html_e( 'Gradient preview', 'lieve-builder' ); ?></strong><p><?php esc_html_e( 'Preview changes here before saving them to your site.', 'lieve-builder' ); ?></p></div><div class="lieve-settings-value lieve-settings-gradient" data-setting-gradient aria-label="<?php esc_attr_e( 'Interface gradient preview', 'lieve-builder' ); ?>" style="background:<?php echo esc_attr( 'linear-gradient(90deg,' . $settings['accent_start'] . ',' . $settings['accent_end'] . ')' ); ?>"></div></div>
+						<section class="lieve-settings-group lieve-settings-accent-preview" aria-labelledby="lieve-settings-accent-preview-title" data-setting-gradient style="<?php echo esc_attr( lieve_interface_color_tokens( $settings ) ); ?>">
+							<header class="lieve-settings-section-head"><h3 id="lieve-settings-accent-preview-title"><?php esc_html_e( 'Interface preview', 'lieve-builder' ); ?></h3><p><?php esc_html_e( 'See how these colors look on controls before saving.', 'lieve-builder' ); ?></p></header>
+							<div class="lieve-settings-accent-samples">
+								<div><span><?php esc_html_e( 'Selected tab', 'lieve-builder' ); ?></span><span class="lieve-settings-accent-tab" aria-hidden="true"><?php esc_html_e( 'Appearance', 'lieve-builder' ); ?></span></div>
+								<div><span><?php esc_html_e( 'Primary action', 'lieve-builder' ); ?></span><span class="lieve-settings-accent-save" aria-hidden="true"><?php esc_html_e( 'Save Settings', 'lieve-builder' ); ?></span></div>
+								<div><span><?php esc_html_e( 'Focused field', 'lieve-builder' ); ?></span><span class="lieve-settings-accent-field" aria-hidden="true"><?php esc_html_e( 'Example value', 'lieve-builder' ); ?></span></div>
+							</div>
+							<p class="lieve-settings-accent-contrast" data-setting-contrast role="status" hidden></p>
+						</section>
 				</section>
 				<section class="lieve-settings-panel" role="tabpanel" id="lieve-settings-panel-markup" aria-labelledby="lieve-settings-tab-markup" tabindex="0"<?php echo 'markup' !== $active ? ' hidden' : ''; ?>>
 					<header class="lieve-settings-section-head"><h2 id="lieve-settings-markup-title"><?php esc_html_e( 'Markup defaults', 'lieve-builder' ); ?></h2><p><?php esc_html_e( 'Control the published attributes of builder elements and the page shell. Page and element overrides remain available in the builder.', 'lieve-builder' ); ?></p></header>
@@ -323,9 +331,31 @@ function lieve_render_settings_page() {
 				<section class="lieve-settings-panel" role="tabpanel" id="lieve-settings-panel-system" aria-labelledby="lieve-settings-tab-system" tabindex="0"<?php echo 'system' !== $active ? ' hidden' : ''; ?>>
 					<header class="lieve-settings-section-head"><h2 id="lieve-settings-system-title"><?php esc_html_e( 'System & security', 'lieve-builder' ); ?></h2><p><?php esc_html_e( 'Manage trusted code execution and review this installation. These controls do not change editor content.', 'lieve-builder' ); ?></p></header>
 					<section class="lieve-settings-group" aria-labelledby="lieve-settings-code-title"><header class="lieve-settings-section-head"><h3 id="lieve-settings-code-title"><?php esc_html_e( 'Custom Code', 'lieve-builder' ); ?></h3></header>
-					<div class="lieve-settings-row lieve-settings-code-row"><div class="lieve-settings-row-copy"><label for="lieve-setting-execute_php"><?php esc_html_e( 'PHP execution', 'lieve-builder' ); ?></label><p id="lieve-setting-php-help"><?php esc_html_e( 'Enable PHP in Custom Code on the site and in live canvas previews. Trusted code has full server access and may execute repeatedly while editing. Off by default; code-administrator permissions and host policy are required.', 'lieve-builder' ); ?></p></div><div class="lieve-settings-value"><input type="hidden" name="<?php echo esc_attr( LIEVE_SETTINGS_OPTION ); ?>[execute_php]" value="<?php echo ! lieve_can_author_custom_code() && ! empty( $settings['execute_php'] ) ? '1' : '0'; ?>"><label class="lieve-settings-popup-control"><span class="lieve-settings-popup-switch"><input id="lieve-setting-execute_php" data-setting name="<?php echo esc_attr( LIEVE_SETTINGS_OPTION ); ?>[execute_php]" type="checkbox" role="switch" value="1" aria-describedby="lieve-setting-php-help" <?php checked( ! empty( $settings['execute_php'] ) ); ?><?php disabled( ! lieve_can_author_custom_code() ); ?>><span class="lieve-template-toggle-track" aria-hidden="true"></span></span><span><?php esc_html_e( 'Execute PHP', 'lieve-builder' ); ?></span></label></div></div></section>
+						<?php
+						$passive_canvas = lieve_passive_code_canvas_enabled();
+						$can_author_code = lieve_can_author_custom_code();
+						$php_enabled = ! empty( $settings['execute_php'] );
+						?>
+						<div class="lieve-settings-row lieve-settings-code-row">
+							<div class="lieve-settings-row-copy">
+								<label for="lieve-setting-execute_php" id="lieve-setting-php-label"><?php esc_html_e( 'PHP execution', 'lieve-builder' ); ?></label>
+								<p id="lieve-setting-php-help"><?php esc_html_e( 'Allow approved Custom Code to run PHP on the frontend. PHP runs with full server access. This setting is off by default and requires code-administrator permissions and a compatible host policy.', 'lieve-builder' ); ?></p>
+								<p id="lieve-setting-php-preview-help">
+									<?php if ( $passive_canvas ) : ?>
+										<?php esc_html_e( 'The standard canvas shows passive HTML and CSS. Test PHP output on an authorized frontend page, and use the isolated preview for JavaScript.', 'lieve-builder' ); ?>
+									<?php else : ?>
+										<?php esc_html_e( 'In the legacy canvas, authorized code administrators can also opt into live PHP preview for individual Custom Code widgets.', 'lieve-builder' ); ?>
+									<?php endif; ?>
+								</p>
+							</div>
+							<div class="lieve-settings-value">
+								<input type="hidden" name="<?php echo esc_attr( LIEVE_SETTINGS_OPTION ); ?>[execute_php]" value="<?php echo ! $can_author_code && $php_enabled ? '1' : '0'; ?>">
+								<label class="lieve-settings-popup-control"><span class="lieve-settings-popup-switch"><input id="lieve-setting-execute_php" data-setting name="<?php echo esc_attr( LIEVE_SETTINGS_OPTION ); ?>[execute_php]" type="checkbox" role="switch" value="1" aria-labelledby="lieve-setting-php-label" aria-describedby="lieve-setting-php-help lieve-setting-php-preview-help" <?php checked( $php_enabled ); ?><?php disabled( ! $can_author_code ); ?>><span class="lieve-template-toggle-track" aria-hidden="true"></span></span><span><?php esc_html_e( 'Execute PHP', 'lieve-builder' ); ?></span></label>
+							</div>
+						</div>
+						</section>
 					<section class="lieve-settings-group" aria-labelledby="lieve-settings-installation-title"><header class="lieve-settings-section-head"><h3 id="lieve-settings-installation-title"><?php esc_html_e( 'Installation details', 'lieve-builder' ); ?></h3></header><p class="lieve-settings-group-help"><?php esc_html_e( 'Read-only details about this installation. Use Site Health for diagnostics and recommendations.', 'lieve-builder' ); ?></p>
-					<dl class="lieve-settings-system"><?php foreach ( array( __( 'LieveBuilder', 'lieve-builder' ) => LIEVE_VERSION, __( 'WordPress', 'lieve-builder' ) => get_bloginfo( 'version' ), 'PHP' => PHP_VERSION, __( 'Environment', 'lieve-builder' ) => wp_get_environment_type() ) as $label => $value ) : ?><div><dt><?php echo esc_html( $label ); ?></dt><dd><?php echo esc_html( $value ); ?></dd></div><?php endforeach; ?></dl>
+						<dl class="lieve-settings-system"><?php foreach ( array( __( 'LieveBuilder', 'lieve-builder' ) => LIEVE_VERSION, __( 'WordPress', 'lieve-builder' ) => get_bloginfo( 'version' ), 'PHP' => PHP_VERSION, __( 'Environment', 'lieve-builder' ) => wp_get_environment_type(), __( 'Editor mode', 'lieve-builder' ) => $passive_canvas ? __( 'Standard canvas', 'lieve-builder' ) : __( 'Legacy canvas', 'lieve-builder' ) ) as $label => $value ) : ?><div><dt><?php echo esc_html( $label ); ?></dt><dd><?php echo esc_html( $value ); ?></dd></div><?php endforeach; ?></dl>
 					<a class="lieve-conditions-cancel" href="<?php echo esc_url( admin_url( 'site-health.php' ) ); ?>"><?php esc_html_e( 'Open Site Health', 'lieve-builder' ); ?></a>
 				</section>
 					<?php if ( function_exists( 'lieve_render_theme_updates_settings' ) ) { lieve_render_theme_updates_settings(); } ?>

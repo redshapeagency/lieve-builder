@@ -160,14 +160,13 @@ function lieve_redirect_native_template_creation() {
 }
 
 /**
- * Load the small admin design layer on Lieve management screens.
+ * Get the admin hooks used by the LieveBuilder menu.
  *
- * @param string $hook_suffix Current admin hook.
+ * @return string[]
  */
-function lieve_template_admin_assets( $hook_suffix ) {
-	$screen = get_current_screen();
+function lieve_management_screen_hooks() {
 	// WordPress derives submenu hooks from the translated parent menu label.
-	$management_hooks = array(
+	return array(
 		'toplevel_page_lieve-dashboard',
 		'admin_page_lieve-new-template',
 		get_plugin_page_hookname( 'lieve-settings', 'lieve-dashboard' ),
@@ -179,6 +178,57 @@ function lieve_template_admin_assets( $hook_suffix ) {
 		get_plugin_page_hookname( 'lieve-static-delivery', 'lieve-dashboard' ),
 		get_plugin_page_hookname( 'lieve-query-builder', 'lieve-dashboard' ),
 	);
+}
+
+/**
+ * Scope the shared workspace to Lieve pages and the native Template list.
+ *
+ * @return bool
+ */
+function lieve_is_management_screen() {
+	$screen = get_current_screen();
+	return $screen && (
+		'edit-' . LIEVE_TEMPLATE_POST_TYPE === $screen->id ||
+		in_array( $screen->id, lieve_management_screen_hooks(), true )
+	);
+}
+
+/**
+ * Render the user's builder color mode before the first paint.
+ *
+ * @param string $classes WordPress admin body classes.
+ * @return string
+ */
+function lieve_management_body_class( $classes ) {
+	if ( ! lieve_is_management_screen() ) {
+		return $classes;
+	}
+
+	$classes .= ' lieve-admin-chrome';
+	if ( 'dark' === lieve_editor_color_mode() ) {
+		$classes .= ' lieve-admin-dark';
+	}
+	return $classes;
+}
+
+/**
+ * Apply the common workspace styles after the individual screen styles.
+ */
+function lieve_management_workspace_assets() {
+	if ( lieve_is_management_screen() ) {
+		$path = 'assets/css/admin-workspace.css';
+		wp_enqueue_style( 'lieve-admin-workspace', LIEVE_URL . $path, array( 'lieve-builder-admin' ), lieve_asset_version( $path ) );
+	}
+}
+
+/**
+ * Load the admin assets for a Lieve management or template screen.
+ *
+ * @param string $hook_suffix Current admin hook.
+ */
+function lieve_template_admin_assets( $hook_suffix ) {
+	$screen           = get_current_screen();
+	$management_hooks = lieve_management_screen_hooks();
 	if (
 		! in_array( $hook_suffix, $management_hooks, true ) &&
 		( ! $screen || LIEVE_TEMPLATE_POST_TYPE !== $screen->post_type )

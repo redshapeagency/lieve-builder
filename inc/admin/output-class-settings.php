@@ -165,6 +165,12 @@ function lieve_render_output_class_settings( $settings ) {
 		</header>
 		<div class="lieve-settings-output-target lieve-ds-field"><label for="lieve-output-target"><?php esc_html_e( 'Element', 'lieve-builder' ); ?></label><select id="lieve-output-target" data-output-target aria-label="Element">
 		<?php $group = ''; foreach ( $catalog as $target => $definition ) : if ( $group !== $definition['group'] ) : if ( '' !== $group ) { echo '</optgroup>'; } $group = $definition['group']; ?><optgroup label="<?php echo esc_attr( $group ); ?>"><?php endif; ?><option value="<?php echo esc_attr( $target ); ?>"><?php echo esc_html( $definition['label'] ); ?></option><?php endforeach; ?></optgroup></select><?php echo lieve_output_select_trigger( 'Element', 'Body' ); ?></div>
+		<div class="lieve-settings-markup-preview" data-output-preview hidden>
+			<strong><?php esc_html_e( 'Markup preview', 'lieve-builder' ); ?></strong>
+			<code data-output-preview-attrs></code>
+			<p data-output-preview-context hidden><?php esc_html_e( 'WordPress may add classes based on the page context.', 'lieve-builder' ); ?></p>
+			<p><?php esc_html_e( 'Shows your global draft. Page and element overrides can change the final output.', 'lieve-builder' ); ?></p>
+		</div>
 		<?php foreach ( $catalog as $target => $definition ) : $rule = $rules[ $target ]; $id = 'lieve-output-' . $target; $prefix = LIEVE_SETTINGS_OPTION . '[output_classes][' . $target . ']'; ?>
 		<div data-output-row="<?php echo esc_attr( $target ); ?>" data-output-label="<?php echo esc_attr( $definition['label'] ); ?>"<?php echo 'body' !== $target ? ' hidden' : ''; ?>>
 			<header class="lieve-settings-element-head">

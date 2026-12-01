@@ -8,7 +8,7 @@
 .lieve-query-filter { padding: 0 8px 16px; }
 .lieve-queries .lieve-query-item { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; margin-bottom: 4px; padding: 12px; border-radius: 8px; color: var(--ds-text); background: transparent; text-align: left; transition: background .15s, color .15s; }
 .lieve-queries .lieve-query-item:hover { background: var(--ds-surface); }
-.lieve-queries .lieve-query-item.is-active { background: var(--lieve-condition-gradient-soft); color: var(--lieve-accent-ink, #6936be); }
+.lieve-queries .lieve-query-item.is-active { background: var(--lv-ui-selected); color: var(--lv-text); }
 .lieve-query-item > svg { width: 20px; height: 20px; flex: 0 0 20px; color: var(--ds-muted); }
 .lieve-query-item > span:first-of-type { flex: 1; min-width: 0; }
 .lieve-query-item strong, .lieve-query-item small { display: block; overflow-wrap: anywhere; }
@@ -19,7 +19,7 @@
 .lieve-query-list-empty p { margin: 6px 0 0; }
 .lieve-query-editor { min-width: 0; padding: 24px 28px; }
 .lieve-query-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; max-width: 540px; min-height: 430px; margin: 0 auto; }
-.lieve-query-empty > svg { width: 36px; height: 36px; margin-bottom: 22px; color: var(--lieve-accent-ink, #6936be); }
+.lieve-query-empty > svg { width: 36px; height: 36px; margin-bottom: 22px; color: var(--lieve-admin-accent-text); }
 .lieve-query-empty h2 { margin: 0 0 12px; font-size: 23px; line-height: 1.35; font-weight: 600; color: var(--ds-text); }
 .lieve-query-empty p { max-width: 52ch; margin: 0 0 22px; color: var(--ds-muted); line-height: 1.75; }
 .lieve-query-empty small { margin-top: 20px; color: var(--ds-muted); font-size: 11px; }
@@ -30,8 +30,7 @@
 .lieve-query-editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
 .lieve-query-editor-actions .lieve-ds-enabled { margin: 0 6px 0 0; }
 .lieve-query-navigation { display: flex; align-items: center; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--ds-border); }
-.lieve-query-tabs { display: grid; flex: 1; min-width: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.lieve-query-tabs button { justify-content: center; padding-inline: 8px; }
+.lieve-query-tabs { flex: 1; }
 .lieve-query-live-control, .lieve-query-inline-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
 .lieve-query-live-control { flex: 0 0 auto; white-space: nowrap; }
 .lieve-query-editor-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
@@ -56,10 +55,8 @@
 .lieve-query-post-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .lieve-query-content-type { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; padding: 12px 14px; border: 1px solid var(--ds-border); border-radius: 8px; }
 .lieve-query-content-type > span { overflow-wrap: anywhere; font-size: 12px; }
-.lieve-query-filter-tabs { display: grid; grid-template-columns: repeat(var(--query-filter-count, 3), minmax(0,1fr)); gap: 8px; margin-top: 22px; }
-.lieve-query-filter-tabs button { justify-content: center; gap: 6px; }
+.lieve-query-filter-tabs { margin-top: 20px; }
 .lieve-query-filter-tabs + .lieve-query-section { border-bottom: 0; padding-bottom: 0; }
-.lieve-query-rule-count { font-size: 10px; font-variant-numeric: tabular-nums; }
 .lieve-query-rules { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
 .lieve-query-rule { min-width: 0; padding: 16px; border: 1px solid var(--ds-border); border-radius: 9px; }
 .lieve-query-rule-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 14px; }
@@ -67,7 +64,6 @@
 .lieve-query-rule-tools, .lieve-query-row-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
 .lieve-query-rule-tools { gap: 16px; }
 .lieve-query-rule-tools .lieve-query-inline-switch { flex: 0 0 auto; margin: 0; gap: 10px; color: var(--ds-muted); white-space: nowrap; }
-.lieve-query-rule-tools .lieve-ds-toggle { flex: 0 0 34px; margin: 0; }
 .lieve-query-rule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
 .lieve-query-rule-fields > [hidden] { display: none !important; }
 .lieve-query-source-note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 18px 0; color: var(--ds-muted); font-size: 12px; line-height: 1.65; }
@@ -103,7 +99,7 @@
 .lieve-query-dynamic > div:last-child { padding-bottom: 0; }
 .lieve-query-dynamic dt, .lieve-query-dynamic dd { margin: 0; }
 .lieve-query-dynamic dt { min-width: 0; }
-.lieve-query-dynamic code { padding: 3px 6px; color: var(--lieve-accent-ink, #6936be); background: var(--ds-soft); border-radius: 4px; font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; }
+.lieve-query-dynamic code { padding: 3px 6px; color: var(--lieve-admin-accent-text); background: var(--ds-soft); border-radius: 4px; font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; }
 .lieve-query-dynamic dd { color: var(--ds-muted); }
 .lieve-query-section:has(.lieve-query-extra-filters) + .lieve-query-token-help { margin-top: 12px; }
 .lieve-query-section pre { max-width: 100%; padding: 16px; margin: 16px 0 0; background: var(--ds-soft); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -131,7 +127,7 @@
 .lieve-query-record small { display: block; margin-top: 4px; color: var(--ds-muted); font-size: 11px; }
 .lieve-query-record-id, .lieve-query-record-expand { color: var(--ds-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .lieve-query-record-id { flex: 0 0 45px; }
-.lieve-query-record-expand { color: var(--lieve-accent-ink, #6936be); white-space: nowrap; }
+.lieve-query-record-expand { color: var(--lieve-admin-accent-text); white-space: nowrap; }
 .lieve-query-record-fields { overflow: auto; padding-bottom: 16px; }
 .lieve-query-record-fields table { width: 100%; table-layout: fixed; text-align: left; border-collapse: collapse; font-size: 11px; }
 .lieve-query-record-fields th, .lieve-query-record-fields td { padding: 10px 8px; vertical-align: top; overflow-wrap: anywhere; border-bottom: 1px solid var(--ds-border); }
@@ -151,7 +147,7 @@
 .lieve-query-results small { display: block; max-width: 65ch; margin-top: 4px; color: var(--ds-muted); font-size: 11px; }
 .lieve-query-preview-note { padding: 20px 0; color: var(--ds-muted); }
 .lieve-query-preview-empty > div { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-.lieve-queries .is-error, .lieve-query-error { color: #b32d2e; }
+.lieve-queries .is-error, .lieve-query-error { color: var(--lieve-admin-danger); }
 .lieve-queries .lieve-ds-footer { position: static; flex-wrap: wrap; gap: 12px; }
 .lieve-queries .lieve-ds-footer [data-query-status] { flex: 1; min-width: 180px; }
 .lieve-queries .lieve-ds-select-trigger { width: 100%; }
@@ -162,7 +158,8 @@
 @media (max-width: 600px) { .lieve-query-toolbar-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; margin: 0; } .lieve-query-toolbar-actions [data-query-create] { grid-column: 1 / -1; grid-row: 1; } .lieve-query-toolbar-actions button { justify-content: center; white-space: nowrap; } .lieve-query-fields, .lieve-query-rule-fields { grid-template-columns: minmax(0,1fr); } .lieve-query-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); } .lieve-query-rule-fields { width: 100%; } .lieve-query-editor { padding: 18px; } .lieve-queries .lieve-ds-search { width: 100%; } }
 @media (max-width: 1250px) { .lieve-query-field-group-heading { align-items: stretch; flex-direction: column; gap: 16px; } .lieve-query-field-group-controls .lieve-ds-field { width: auto; flex: 1; } }
 @media (max-width: 600px) {
-	.lieve-query-filter-tabs button { padding-inline: 6px; font-size: 11px; }
+	.lieve-queries .lieve-query-tabs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.lieve-queries .lieve-query-filter-tabs > button { padding-inline: 6px; font-size: 12px; }
 	.lieve-query-rule-heading { flex-wrap: wrap; gap: 8px 12px; }
 	.lieve-query-rule-heading > strong { flex: 1 1 80px; }
 	.lieve-query-rule-tools { gap: 8px; }

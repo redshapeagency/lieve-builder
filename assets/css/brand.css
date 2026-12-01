@@ -10,6 +10,129 @@
 	--lieve-accent-tint: color-mix(in srgb,var(--lieve-accent-end) 45%,white);
 	--lieve-accent-border: color-mix(in srgb,var(--lieve-accent-end) 55%,white);
 	--lieve-accent-surface: color-mix(in srgb,var(--lieve-accent-end) 8%,white);
+	--lieve-ui-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+	--lieve-ui-gradient: linear-gradient(90deg, rgba(var(--lieve-accent-start-rgb),1) 0%, rgba(var(--lieve-accent-end-rgb),1) 100%);
+	--lieve-ui-light-bg: #eeedea;
+	--lieve-ui-dark-bg: #1b1d1c;
+}
+
+/* Shared chrome for the visual editor and the LieveBuilder admin workspace. */
+.lieve-admin-chrome,
+#lieve-builder-app,
+.lieve-settings-page {
+	--lv-bg: var(--lieve-ui-light-bg);
+	--lv-surface: #fcfcfa;
+	--lv-surface-2: #f5f4f1;
+	--lv-surface-3: #eeede9;
+	--lv-border: #d7d6cf;
+	--lv-border-soft: #e6e5df;
+	--lv-text: #222521;
+	--lv-text-2: #42473f;
+	--lv-muted: #626960;
+	--lv-ui-control: 36px;
+	--lv-ui-feedback: .15s;
+	--lv-ui-hover-start: .13;
+	--lv-ui-hover-end: .13;
+	--lv-ui-hover-text: var(--lieve-accent-ink);
+	--lv-ui-field-surface: var(--lv-surface);
+	--lv-ui-selected: var(--lieve-ui-gradient) center bottom / 100% 2px no-repeat var(--lv-surface-3);
+	/* Anchor the accent to the outer edge, including transparent borders. */
+	--lv-ui-save: var(--lieve-ui-gradient) center bottom / 100% 3px no-repeat border-box var(--lv-text);
+}
+.lieve-admin-chrome.lieve-admin-dark,
+#lieve-builder-app[data-color-mode="dark"],
+.lieve-settings-page[data-color-mode="dark"] {
+	--lv-bg: var(--lieve-ui-dark-bg);
+	--lv-surface: #262826;
+	--lv-surface-2: #2c2e2c;
+	--lv-surface-3: #323632;
+	--lv-border: #454942;
+	--lv-border-soft: #373b36;
+	--lv-text: #f3f4ed;
+	--lv-text-2: #d7dbd0;
+	--lv-muted: #acb4a7;
+	--lv-ui-field-surface: var(--lv-surface-2);
+	--lv-ui-hover-start: .16;
+	--lv-ui-hover-end: .22;
+	--lv-ui-hover-text: var(--lieve-accent-tint);
+}
+
+/* Keep native checkbox inputs and button switches on the same visual control. */
+:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+	:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch) {
+	position: relative;
+	isolation: isolate;
+	display: inline-block;
+	flex: 0 0 40px;
+	width: 40px;
+	min-width: 40px;
+	height: 22px;
+	min-height: 22px;
+	margin: 0;
+	padding: 0;
+	border: 0 !important;
+	border-radius: 999px !important;
+	background: color-mix(in srgb, var(--lv-muted) 46%, var(--lv-surface-3)) !important;
+	box-shadow: none !important;
+	cursor: pointer;
+	vertical-align: middle;
+	-webkit-tap-highlight-color: transparent;
+}
+:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+	:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch) > span { display: none; }
+:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+	:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch)::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: var(--lieve-ui-gradient);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--lv-ui-feedback);
+}
+:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+	:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch)::after {
+	content: '';
+	position: absolute;
+	inset-block-start: 3px;
+	inset-inline-start: 3px;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: white;
+	pointer-events: none;
+	transition: inset-inline-start var(--lv-ui-feedback) ease;
+}
+:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+	:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch):is([aria-checked="true"], :has(> input:checked))::before { opacity: 1; }
+:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+	:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch):is([aria-checked="true"], :has(> input:checked))::after { inset-inline-start: 21px; }
+:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+	:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch):is(:focus-visible, :has(> input:focus-visible)) {
+	outline: 2px solid var(--lieve-accent-end) !important;
+	outline-offset: 3px;
+}
+:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+	:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch):is(:disabled, :has(> input:disabled)) { opacity: .45; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+	:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+		:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch)::before,
+	:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+		:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch)::after { transition: none; }
+}
+@media (forced-colors: active) {
+	:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+		:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch) {
+		background: ButtonFace !important;
+		border: 1px solid ButtonText !important;
+	}
+	:is(.lieve-admin-chrome, #lieve-builder-app .lieve-ds, #lieve-builder-app .lieve-head-controls)
+		:is(.lieve-ds-toggle, .lieve-template-toggle, .lieve-responsive-base-toggle, .lieve-settings-popup-switch, .lieve-head-switch, .lieve-condition-switch, .lieve-static-switch)::after {
+		forced-color-adjust: none;
+		background: ButtonText;
+		inset-block-start: 2px;
+	}
 }
 
 /* The original brand asset is scaled without masking, cropping, or extra effects. */

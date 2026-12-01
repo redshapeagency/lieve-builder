@@ -9,14 +9,14 @@
 	}
 	const escape = value => String( value ).replace( /[&<>"']/g, char => ( { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } )[char] );
 	let sequence = 0;
-	function create( { root, config = {}, globalMode = false, showIntro = true, read, change, renderReset } ) {
+	function create( { root, config = {}, globalMode = false, showIntro = true, source = null, read, change, renderReset } ) {
 		if ( ! root ) { return null; }
 		root.classList.add( 'lieve-head-controls' );
 		if ( config.template ) { root.innerHTML = '<div class="lieve-head-intro"><h2>Page head</h2><p>Head overrides belong to individual pages and posts. Open a page in the builder to manage its document head; reusable templates do not own a page head.</p></div>'; return { sync() {} }; }
 		const prefix = 'lieve-head-' + ++sequence + '-'; const global = normalize( config.global );
 		const actionClass = globalMode ? 'lieve-conditions-cancel' : 'lieve-button-secondary';
 		const standardKeys = new Set( ( config.items || [] ).map( row => row.key ) );
-		let items = new Map(), observed = null, scanned = false, scanning = false, query = '';
+		let items = new Map(), observed = null, scanned = false, scanning = null, query = '';
 		const cacheKey = 'lieveHeadCatalog:' + location.origin + ':' + ( globalMode ? 'site' : new URL( config.scanUrl, location.href ).pathname + ':' + new URL( config.scanUrl, location.href ).searchParams.get( 'page_id' ) + ':' + new URL( config.scanUrl, location.href ).searchParams.get( 'p' ) );
 		function merge( rows ) {
 			if ( ! Array.isArray( rows ) ) { return; }
@@ -28,10 +28,24 @@
 		root.innerHTML = ( globalMode || ! showIntro ? '' : '<div class="lieve-head-intro"><h2>Page head</h2><p>Override site defaults for this page. Inherited controls continue to follow Settings → Head.</p></div>' ) +
 			'<div class="lieve-head-toolbar"><button type="button" class="lieve-head-button ' + actionClass + '" data-head-scan>Scan page head</button>' + ( globalMode ? '<button type="button" class="lieve-head-button ' + actionClass + '" data-head-reset-all>Reset to defaults</button>' : renderReset( 'data-head-reset-all', 'Reset to global', false, 'Reset all page head overrides to global' ) ) + '</div>' +
 			'<p class="lieve-head-note">Disabling document metadata can affect SEO and responsive layout. Disabling styles or scripts can break site features. Only HTML inside &lt;head&gt; is affected, not HTTP headers or footer assets.</p>' +
-			'<label class="lieve-head-search' + ( globalMode ? ' lieve-ds-field' : '' ) + '"><span class="screen-reader-text">Search head elements</span><input type="search" placeholder="Search head elements…" aria-label="Search head elements"></label>' +
+			'<label class="lieve-head-search' + ( globalMode ? ' lieve-ds-field' : '' ) + '"><span class="screen-reader-text">Search head elements</span><input type="search" data-head-filter placeholder="Search head elements…" aria-label="Search head elements"></label>' +
 			'<div class="lieve-head-status" role="status" aria-live="polite">Standard controls are ready. Scan to discover integration tags and assets.</div><div data-head-groups></div><p class="lieve-head-empty" hidden>No matching head elements.</p>' +
 			'<p class="lieve-head-footnote">An enabled control allows existing output; it does not create a missing tag. ' + ( globalMode ? 'Save Settings to publish changes.' : 'Use Save or ⌘S / Ctrl+S to publish page overrides.' ) + '</p>';
 		const groups = root.querySelector( '[data-head-groups]' ), resetAll = root.querySelector( '[data-head-reset-all]' ), scan = root.querySelector( '[data-head-scan]' ), status = root.querySelector( '[role="status"]' );
+		if ( source ) {
+			const field = source.closest( '[data-head-source-field]' );
+			const help = field.querySelector( '.lieve-ds-help' );
+			const toolbar = root.querySelector( '.lieve-head-toolbar' );
+			toolbar.prepend( field );
+			toolbar.after( help );
+			field.hidden = false;
+			source.addEventListener( 'change', () => {
+				scanning?.abort(); scanning = null; scan.disabled = false;
+				observed = null; scanned = false; sync();
+				status.classList.remove( 'is-error' );
+				status.textContent = 'Ready to scan ' + source.selectedOptions[0].textContent + '.';
+			} );
+		}
 		function rebuild() {
 			const opened = new Map( [ ...groups.querySelectorAll( 'details' ) ].map( group => [ group.dataset.group, group.open ] ) ); const grouped = new Map();
 			items.forEach( row => { if ( ! grouped.has( row.group ) ) { grouped.set( row.group, [] ); } grouped.get( row.group ).push( row ); } );
@@ -69,19 +83,25 @@
 			const next = normalize( read() ); delete next[button.closest( '[data-head-key]' ).dataset.headKey]; change( next ); sync();
 		} );
 		resetAll.addEventListener( 'click', () => { change( {} ); sync(); } );
-		root.querySelector( 'input[type="search"]' ).addEventListener( 'input', event => { query = event.target.value.trim().toLowerCase(); filter(); } );
+		root.querySelector( '[data-head-filter]' ).addEventListener( 'input', event => { query = event.target.value.trim().toLowerCase(); filter(); } );
 		scan.addEventListener( 'click', async () => {
-			if ( scanning ) { return; } scanning = true; scan.disabled = true; status.textContent = 'Scanning this page’s unfiltered HEAD…'; status.classList.remove( 'is-error' );
+			if ( scanning ) { return; }
+			const target = source?.selectedOptions[0], label = target?.textContent;
 			const controller = new AbortController(), timeout = setTimeout( () => controller.abort(), 20000 );
+			scanning = controller; scan.disabled = true; status.textContent = label ? 'Scanning ' + label + '…' : 'Scanning this page’s unfiltered HEAD…'; status.classList.remove( 'is-error' );
 			try {
-				const url = new URL( config.scanUrl, location.href ); if ( url.origin !== location.origin ) { throw new Error( 'The scan must use this site’s frontend URL.' ); }
+				const url = new URL( target?.dataset.scanUrl || config.scanUrl, location.href ); if ( url.origin !== location.origin ) { throw new Error( 'The scan must use this site’s frontend URL.' ); }
 				const response = await fetch( url.href, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal, headers: { Accept: 'application/json' } } ); const result = await response.json();
+				if ( scanning !== controller ) { return; }
 				if ( ! response.ok || ! Array.isArray( result.items ) || ! result.complete ) { throw new Error( result.data?.message || 'The page HEAD could not be inspected. Check that its frontend is accessible, then try again.' ); }
 				merge( result.items ); observed = new Set( result.items.map( row => row.key ) ); scanned = true; rebuild();
 				try { localStorage.setItem( cacheKey, JSON.stringify( [ ...items.values() ] ) ); } catch ( error ) { /* Optional metadata-only cache. */ }
-				status.textContent = result.items.length + ' HEAD elements detected. No settings changed.';
-			} catch ( error ) { status.textContent = error.name === 'AbortError' ? 'The scan timed out. Your draft is unchanged; try again.' : error.message || 'Scan failed. Your draft is unchanged.'; status.classList.add( 'is-error' ); }
-			finally { clearTimeout( timeout ); scanning = false; scan.disabled = false; }
+				status.textContent = result.items.length + ' HEAD elements detected' + ( label ? ' on ' + label : '' ) + '. No settings changed.';
+			} catch ( error ) {
+				if ( scanning !== controller ) { return; }
+				status.textContent = error.name === 'AbortError' ? 'The scan timed out. Your draft is unchanged; try again.' : error.message || 'Scan failed. Your draft is unchanged.';
+				status.classList.add( 'is-error' );
+			} finally { clearTimeout( timeout ); if ( scanning === controller ) { scanning = null; scan.disabled = false; } }
 		} );
 		rebuild(); return { sync };
 	}

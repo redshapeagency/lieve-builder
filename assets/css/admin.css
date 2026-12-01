@@ -363,9 +363,8 @@
 .lieve-template-toggle[aria-busy="true"] { cursor: wait; }
 @media (prefers-reduced-motion: reduce) { .lieve-template-toggle-track::before, .lieve-template-toggle-track::after { transition: none; } }
 
-/* One status-tab skin for Template views and Settings sections. */
-.edit-php.post-type-lieve_template .subsubsub a,
-.lieve-settings-page .lieve-settings-tabs a {
+/* Status filters for the Template list. */
+.edit-php.post-type-lieve_template .subsubsub a {
 	box-sizing: border-box;
 	display: inline-flex;
 	min-height: 40px;
@@ -389,8 +388,7 @@
 }
 /* Selected tabs keep zero-width side borders, reserving their two pixels in
  * padding so width, text alignment and neighboring tabs never shift. */
-.edit-php.post-type-lieve_template .subsubsub a.current,
-.lieve-settings-page .lieve-settings-tabs a[aria-selected="true"] {
+.edit-php.post-type-lieve_template .subsubsub a.current {
 	padding: 0 17px;
 	border-top: 1px solid transparent;
 	border-bottom: 1px solid transparent;
@@ -400,12 +398,7 @@
 	color: #fff;
 	transition: opacity .15s ease, box-shadow .15s ease !important;
 }
-.edit-php.post-type-lieve_template .subsubsub a.current:hover,
-.lieve-settings-page .lieve-settings-tabs a[aria-selected="true"]:hover { opacity: .85; }
-@media (prefers-reduced-motion: reduce) {
-	.lieve-settings-page .lieve-settings-tabs a,
-	.lieve-settings-page .lieve-settings-tabs a[aria-selected="true"] { transition: none !important; }
-}
+.edit-php.post-type-lieve_template .subsubsub a.current:hover { opacity: .85; }
 @media (max-width: 782px) {
 	.post-type-lieve_template .wp-list-table td.column-lieve_template_active { display: table-cell !important; width: 48px; padding: 12px 8px; }
 	.post-type-lieve_template .wp-list-table th.column-lieve_template_active { width: 48px; padding-right: 8px; padding-left: 8px; }

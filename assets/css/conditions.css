@@ -241,7 +241,6 @@
 .lieve-admin-page:is(.lieve-template-create-page, .lieve-template-complete-page) :is(.lieve-create-secondary, .lieve-condition-add):is(:hover, :focus),
 .lieve-condition-picker-menu[id^="lieve-create-conditions-picker-"] .lieve-condition-more:is(:hover, :focus),
 .edit-php.post-type-lieve_template .subsubsub a:not(.current):is(:hover, :focus-visible),
-.lieve-settings-page .lieve-settings-tabs a:not([aria-selected="true"]):is(:hover, :focus-visible),
 .edit-php.post-type-lieve_template #posts-filter .tablenav .actions .button:is(:hover, :focus),
 .edit-php.post-type-lieve_template #posts-filter .search-box .button:is(:hover, :focus) {
 	border-color: var(--lieve-condition-violet) !important;

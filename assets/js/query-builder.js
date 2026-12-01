@@ -101,7 +101,7 @@
 		const q=current(),posts=['posts','current'].includes(q.type);
 		const tabs={core:'Fields',...(posts?{tax:'Taxonomies',dates:'Dates & authors'}:{})};
 		if(!Object.hasOwn(tabs,filterTab))filterTab='core';
-		return '<div class="lieve-query-filter-tabs" style="--query-filter-count:'+Object.keys(tabs).length+'" role="group" aria-label="Filter categories">'+Object.entries(tabs).map(([key,label])=>{const count=key==='core'?q.core.length+q.meta.length:(q[key]||[]).length;return '<button type="button" class="'+(filterTab===key?'lieve-conditions-save':'lieve-conditions-cancel')+'" data-query-filter-tab="'+key+'" aria-pressed="'+(filterTab===key)+'">'+label+(count?' <span class="lieve-query-rule-count">'+count+'</span>':'')+'</button>';}).join('')+'</div>';
+		return '<div class="lieve-query-filter-tabs lieve-ui-tabs" role="group" aria-label="Filter categories">'+Object.entries(tabs).map(([key,label])=>{const count=key==='core'?q.core.length+q.meta.length:(q[key]||[]).length;return '<button type="button" data-query-filter-tab="'+key+'" aria-pressed="'+(filterTab===key)+'">'+label+(count?' <span class="lieve-ui-tab-count">'+count+'</span>':'')+'</button>';}).join('')+'</div>';
 	}
 	function fieldFilters(){
 		const q=current(),sources=['posts','current'].includes(q.type)?(q.type==='current'?'Current WordPress query':q.postTypes.map(key=>config.postTypes[key]||key).join(', ')):config.types[q.type];
@@ -158,7 +158,7 @@
 		if(!q){const hasQueries=draft.queries.some(item=>!item.trashed);editor.innerHTML='<div class="lieve-query-empty">'+icon('query')+'<h2>'+(hasQueries?'Select a query':'Create your first query')+'</h2><p>'+(hasQueries?'Choose a saved query from the library to edit its filters and preview the results, or create a new one.':'Create a reusable query and check real results before connecting it to your pages.')+'</p><button type="button" class="lieve-conditions-save" data-query-create>'+(hasQueries?'Create Query':'Create Your First Query')+'</button></div>';return;}
 		if(q.trashed){editor.innerHTML='<div class="lieve-query-empty">'+icon('trash')+'<h2>'+esc(q.name)+'</h2><p>This query is in Trash. Its definition and assignments are retained; restore and save to use it again.</p><button type="button" class="lieve-conditions-cancel" data-query-restore>'+icon('restore')+'Restore Query</button></div>';return;}
 		const contents={general,filters,performance,preview:()=>previewHtml()};
-		editor.innerHTML='<div class="lieve-query-editor-heading"><div><h2 data-q-title>'+esc(q.name||'Untitled query')+'</h2><div class="lieve-query-editor-meta"><code data-q-key>'+esc(q.slug)+'</code><span data-q-draft'+(!isNew(q)?' hidden':'')+'>Draft · save to make available</span></div></div><div class="lieve-query-editor-actions"><label class="lieve-ds-enabled"><span>Enabled</span>'+switchButton('Enable query','data-q-toggle="enabled"',q.enabled)+'</label><button type="button" class="lieve-ds-icon" data-query-duplicate aria-label="Duplicate query">'+icon('copy')+'</button><button type="button" class="lieve-ds-icon is-danger" data-query-trash aria-label="Move query to Trash">'+icon('trash')+'</button></div></div><div class="lieve-query-navigation"><nav class="lieve-query-tabs" role="tablist" aria-label="Query configuration">'+Object.entries({general:'General',filters:'Filters',performance:'Performance',preview:'Preview'}).map(([key,label])=>'<button type="button" role="tab" class="'+(tab===key?'lieve-conditions-save':'lieve-conditions-cancel')+'" id="lq-tab-'+key+'" data-query-tab="'+key+'" aria-selected="'+(tab===key)+'" aria-controls="lq-panel" tabindex="'+(tab===key?'0':'-1')+'">'+label+'</button>').join('')+'</nav><label class="lieve-query-live-control"><span>Live preview</span>'+switchButton('Live preview','data-ui-live-preview',livePreview)+'</label></div><div class="lieve-query-editor-body'+(livePreview&&tab!=='preview'?' has-preview':'')+'"><div id="lq-panel" class="lieve-query-panel" role="tabpanel" aria-labelledby="lq-tab-'+tab+'">'+contents[tab]()+'</div>'+(livePreview&&tab!=='preview'?previewHtml(true):'')+'</div>';
+		editor.innerHTML='<div class="lieve-query-editor-heading"><div><h2 data-q-title>'+esc(q.name||'Untitled query')+'</h2><div class="lieve-query-editor-meta"><code data-q-key>'+esc(q.slug)+'</code><span data-q-draft'+(!isNew(q)?' hidden':'')+'>Draft · save to make available</span></div></div><div class="lieve-query-editor-actions"><label class="lieve-ds-enabled"><span>Enabled</span>'+switchButton('Enable query','data-q-toggle="enabled"',q.enabled)+'</label><button type="button" class="lieve-ds-icon" data-query-duplicate aria-label="Duplicate query">'+icon('copy')+'</button><button type="button" class="lieve-ds-icon is-danger" data-query-trash aria-label="Move query to Trash">'+icon('trash')+'</button></div></div><div class="lieve-query-navigation"><nav class="lieve-query-tabs lieve-ui-tabs" role="tablist" aria-label="Query configuration">'+Object.entries({general:'General',filters:'Filters',performance:'Performance',preview:'Preview'}).map(([key,label])=>'<button type="button" role="tab" id="lq-tab-'+key+'" data-query-tab="'+key+'" aria-selected="'+(tab===key)+'" aria-controls="lq-panel" tabindex="'+(tab===key?'0':'-1')+'">'+label+'</button>').join('')+'</nav><label class="lieve-query-live-control"><span>Live preview</span>'+switchButton('Live preview','data-ui-live-preview',livePreview)+'</label></div><div class="lieve-query-editor-body'+(livePreview&&tab!=='preview'?' has-preview':'')+'"><div id="lq-panel" class="lieve-query-panel" role="tabpanel" aria-labelledby="lq-tab-'+tab+'">'+contents[tab]()+'</div>'+(livePreview&&tab!=='preview'?previewHtml(true):'')+'</div>';
 		editor.querySelectorAll('select').forEach(picker);refreshPreview();
 	}
 	function render(){renderList();renderEditor();sync();}
@@ -239,7 +239,10 @@
 			const name=editor.querySelector('[data-q-field="name"]');name.focus({preventScroll:true});name.select();schedulePreview();
 		}else if(button.hasAttribute('data-query-select')){selected=button.dataset.querySelect;invalidatePreview();render();editor.scrollTop=0;schedulePreview();}
 		else if(button.hasAttribute('data-query-tab'))selectTab(button.dataset.queryTab);
-		else if(button.hasAttribute('data-query-filter-tab')){filterTab=button.dataset.queryFilterTab;renderEditor();}
+		else if(button.hasAttribute('data-query-filter-tab')){
+			filterTab=button.dataset.queryFilterTab;renderEditor();
+			editor.querySelector('[data-query-filter-tab="'+filterTab+'"]')?.focus({preventScroll:true});
+		}
 		else if(button.hasAttribute('data-query-source'))selectTab('general');
 		else if(button.hasAttribute('data-query-review-filters'))selectTab('filters');
 		else if(button.hasAttribute('data-query-use-native')&&q){
@@ -247,7 +250,9 @@
 			filterTab='core';changed();renderEditor();focusRule(moved.kind,moved.index);message('Moved to WordPress fields. Review the source content types in General if no records match.');
 		}
 		else if(button.hasAttribute('data-ui-live-preview')){
-			const wasStale=previewStale;livePreview=!livePreview;invalidatePreview(false);previewStale=wasStale;renderEditor();if(livePreview)schedulePreview(true);
+			const wasStale=previewStale;livePreview=!livePreview;invalidatePreview(false);previewStale=wasStale;renderEditor();
+			editor.querySelector('[data-ui-live-preview]')?.focus({preventScroll:true});
+			if(livePreview)schedulePreview(true);
 		}else if(button.hasAttribute('data-preview-view')){previewView=button.dataset.previewView;refreshPreview();}
 		else if(button.hasAttribute('data-q-post-type')&&q){
 			const key=button.dataset.qPostType,enabled=!q.postTypes.includes(key);

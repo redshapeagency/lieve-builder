@@ -10,16 +10,43 @@
 	const postTypes = fields.filter( field => field.dataset.settingPostType );
 	const save = form.querySelector( '[data-settings-save]' ), cancel = form.querySelector( '[data-settings-cancel]' ), status = form.querySelector( '[data-settings-status]' );
 	const preview = form.querySelector( '[data-setting-gradient]' );
+	const contrast = form.querySelector( '[data-setting-contrast]' );
 	const colors = fields.filter( field => field.dataset.settingColor );
 	const resetColors = form.querySelector( '[data-settings-colors-reset]' );
 	const value = field => field.type === 'checkbox' ? field.checked : field.multiple ? JSON.stringify( [ ...field.selectedOptions ].map( option => option.value ) ) : field.value;
 	let original = fields.map( value );
 	const config = window.LieveSettingsConfig;
 	const headField = form.querySelector( '[data-setting-head]' );
-	const headControls = window.LieveHead?.create( { root: form.querySelector( '[data-head-settings]' ), config: window.LieveHeadSettings, globalMode: true, read: () => JSON.parse( headField.value || '{}' ), change: next => { headField.value = JSON.stringify( next ); headField.dispatchEvent( new Event( 'input', { bubbles: true } ) ); } } );
+	const headControls = window.LieveHead?.create( { root: form.querySelector( '[data-head-settings]' ), config: window.LieveHeadSettings, globalMode: true, source: form.querySelector( '[data-head-scan-source]' ), read: () => JSON.parse( headField.value || '{}' ), change: next => { headField.value = JSON.stringify( next ); headField.dispatchEvent( new Event( 'input', { bubbles: true } ) ); } } );
 	const pickers = [];
 	let dirty = false, submitting = false;
 	form.noValidate = true;
+	function applyAccent( style, stop, hex ) {
+		if ( ! /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test( hex ) ) { return null; }
+		const full = hex.length === 4 ? hex.slice( 1 ).replace( /./g, digit => digit + digit ) : hex.slice( 1 );
+		const rgb = full.match( /../g ).map( channel => parseInt( channel, 16 ) );
+		style.setProperty( '--lieve-accent-' + stop, hex );
+		style.setProperty( '--lieve-accent-' + stop + '-rgb', rgb.join( ',' ) );
+		return rgb;
+	}
+	function luminance( rgb ) {
+		const linear = rgb.map( channel => { const value = channel / 255; return value <= .04045 ? value / 12.92 : ( ( value + .055 ) / 1.055 ) ** 2.4; } );
+		return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+	}
+	function refreshAccentPreview() {
+		if ( colors.length !== 2 || ! colors.every( field => field.checkValidity() ) ) { return; }
+		const [ start, end ] = colors.map( field => luminance( applyAccent( preview.style, field.dataset.settingColor.replace( 'accent_', '' ), field.value ) ) );
+		const sample = form.querySelector( '.lieve-settings-accent-field' );
+		const rgb = window.getComputedStyle?.( sample ).backgroundColor.match( /[\d.]+/g )?.slice( 0, 3 ).map( Number );
+		const surface = rgb?.length === 3 ? luminance( rgb ) : 1;
+		const focusRatio = ( Math.max( surface, end ) + .05 ) / ( Math.min( surface, end ) + .05 );
+		const messages = [];
+		if ( 1.05 / ( Math.max( start, end ) + .05 ) < 4.5 ) { messages.push( 'White labels may have low contrast on controls filled with the gradient.' ); }
+		if ( focusRatio < 3 ) { messages.push( 'The focus border may be hard to see on this surface.' ); }
+		const message = messages.join( ' ' );
+		if ( contrast.textContent !== message ) { contrast.textContent = message; }
+		contrast.hidden = ! message;
+	}
 	function activate( tab, focus = false ) {
 		if ( submitting || ! tabs.includes( tab ) ) { return; }
 		pickers.forEach( picker => picker.close() );
@@ -45,14 +72,21 @@
 		status.classList.remove( 'is-error' );
 		fields.forEach( field => { if ( field.checkValidity() ) { field.removeAttribute( 'aria-invalid' ); } } );
 		resetColors.disabled = submitting || colors.every( field => field.value.toLowerCase() === field.dataset.settingDefault );
-		if ( colors.length === 2 && colors.every( field => /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test( field.value ) ) ) { preview.style.background = 'linear-gradient(90deg,' + colors[ 0 ].value + ',' + colors[ 1 ].value + ')'; }
+		refreshAccentPreview();
+	}
+	const tabList = tabs[0]?.parentElement;
+	const compactNavigation = window.matchMedia?.( '(max-width: 760px)' );
+	if ( tabList && compactNavigation ) {
+		const updateOrientation = () => tabList.setAttribute( 'aria-orientation', compactNavigation.matches ? 'horizontal' : 'vertical' );
+		updateOrientation();
+		compactNavigation.addEventListener( 'change', updateOrientation );
 	}
 	tabs.forEach( ( tab, index ) => {
 		tab.addEventListener( 'click', event => { if ( event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) { return; } event.preventDefault(); activate( tab ); } );
 		tab.addEventListener( 'keydown', event => {
 			let next;
-			if ( event.key === 'ArrowRight' ) { next = ( index + 1 ) % tabs.length; }
-			if ( event.key === 'ArrowLeft' ) { next = ( index + tabs.length - 1 ) % tabs.length; }
+			if ( event.key === 'ArrowRight' || event.key === 'ArrowDown' ) { next = ( index + 1 ) % tabs.length; }
+			if ( event.key === 'ArrowLeft' || event.key === 'ArrowUp' ) { next = ( index + tabs.length - 1 ) % tabs.length; }
 			if ( event.key === 'Home' ) { next = 0; }
 			if ( event.key === 'End' ) { next = tabs.length - 1; }
 			if ( next !== undefined ) { event.preventDefault(); activate( tabs[ next ], true ); }
@@ -134,11 +168,7 @@
 			headControls?.sync();
 			window.LieveSettingsClasses?.refresh(); pickers.forEach( picker => picker.refresh() );
 			for ( const stop of [ 'start', 'end' ] ) {
-				const hex = result.data[ 'accent_' + stop ];
-				if ( ! /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test( hex ) ) { continue; }
-				const full = hex.length === 4 ? hex.slice(1).split('').map( digit => digit + digit ).join('') : hex.slice(1);
-				document.documentElement.style.setProperty( '--lieve-accent-' + stop, hex );
-				document.documentElement.style.setProperty( '--lieve-accent-' + stop + '-rgb', full.match(/../g).map( channel => parseInt(channel,16) ).join(',') );
+				applyAccent( document.documentElement.style, stop, result.data[ 'accent_' + stop ] );
 			}
 		} catch ( error ) {
 			status.textContent = error.name === 'AbortError' ? 'Saving timed out. Your draft is still available. Check your connection and try again.' : error.message || 'Connection failed. Your draft is still available.'; status.classList.add( 'is-error' );

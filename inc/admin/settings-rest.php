@@ -52,8 +52,44 @@ function lieve_register_settings_routes() {
 			'revision' => array( 'type' => 'string', 'required' => true, 'pattern' => '^[a-f0-9]{64}$' ),
 		),
 	) );
+	register_rest_route( 'lieve/v1', '/settings/head-sources', array(
+		'methods' => WP_REST_Server::READABLE,
+		'callback' => 'lieve_rest_head_sources',
+		'permission_callback' => static function() { return current_user_can( 'manage_options' ); },
+		'args' => array( 'search' => array( 'type' => 'string', 'default' => '', 'maxLength' => 100, 'sanitize_callback' => 'sanitize_text_field' ) ),
+	) );
 }
 add_action( 'rest_api_init', 'lieve_register_settings_routes' );
+
+/** Search public content without loading the site's full post catalogue into Settings. */
+function lieve_rest_head_sources( $request ) {
+	$types = array_keys( array_filter( get_post_types( array( 'public' => true ), 'objects' ), 'is_post_type_viewable' ) );
+	$types = array_values( array_diff( $types, array( 'attachment', 'lieve_template' ) ) );
+	if ( ! $types ) { return rest_ensure_response( array() ); }
+	$query = new WP_Query( array(
+		'post_type' => $types,
+		'post_status' => 'publish',
+		'has_password' => false,
+		's' => $request->get_param( 'search' ),
+		'search_columns' => array( 'post_title' ),
+		'posts_per_page' => 24,
+		'no_found_rows' => true,
+		'ignore_sticky_posts' => true,
+		'update_post_meta_cache' => false,
+	) );
+	$sources = array();
+	foreach ( $query->posts as $post ) {
+		if ( ! in_array( $post->post_type, $types, true ) || 'publish' !== $post->post_status || '' !== $post->post_password || ! get_permalink( $post ) ) { continue; }
+		$title = trim( wp_strip_all_tags( get_the_title( $post ) ) );
+		$sources[] = array(
+			'id' => (int) $post->ID,
+			'label' => '' === $title ? __( 'Untitled', 'lieve-builder' ) : $title,
+			'type' => get_post_type_object( $post->post_type )->labels->singular_name,
+			'url' => esc_url_raw( lieve_head_scan_url( $post->ID ) ),
+		);
+	}
+	return rest_ensure_response( $sources );
+}
 
 /** Reject coerced scalar/associative selections before WordPress array sanitization. */
 function lieve_validate_settings_rest_data( $raw ) {
@@ -62,7 +98,7 @@ function lieve_validate_settings_rest_data( $raw ) {
 	if ( is_array( $raw ) && array_key_exists( 'builder_post_types', $raw ) ) {
 		$types = $raw['builder_post_types'];
 		if ( ! is_array( $types ) || ( $types && array_keys( $types ) !== range( 0, count( $types ) - 1 ) ) ) {
-			return new WP_Error( 'lieve_settings_invalid_post_types', __( 'Choose the content types using the switches in General.', 'lieve-builder' ), array( 'status' => 400 ) );
+			return new WP_Error( 'lieve_settings_invalid_post_types', __( 'Choose the content types using the switches in Builder.', 'lieve-builder' ), array( 'status' => 400 ) );
 		}
 	}
 	return rest_validate_value_from_schema( $raw, lieve_settings_rest_schema(), 'data' );

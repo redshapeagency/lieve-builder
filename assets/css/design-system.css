@@ -125,15 +125,15 @@
 .lieve-ds-bulk button, .lieve-ds-detail-actions > button:not(.lieve-ds-icon), .lieve-ds-section-title > button:not(.lieve-ds-icon) { padding: 4px 8px; color: var(--ds-text); background: var(--ds-surface); border-radius: 5px; font-size: 11px; }
 .lieve-ds-bulk button:hover { background: var(--lieve-gradient-soft,linear-gradient(90deg,rgba(var(--lieve-accent-start-rgb,22,198,192),.12),rgba(var(--lieve-accent-end-rgb,128,68,227),.12))); }
 .lieve-ds-details { min-width: 0; padding: 24px; overflow: auto; }
-.lieve-ds-detail-heading { padding-bottom: 12px; }
+.lieve-ds-detail-heading { display: grid; gap: 8px; padding-bottom: 12px; }
 .lieve-ds-kicker { color: var(--ds-muted); font-size: 10px; font-weight: 600; letter-spacing: .1em; }
-.lieve-ds-detail-title { display: flex; align-items: center; gap: 12px; margin: 8px 0 14px; }
-.lieve-ds-detail-title > div { min-width: 0; }
-.lieve-ds-detail-title h3 { overflow-wrap: anywhere; font: 600 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.lieve-ds-detail-title { display: flex; align-items: center; gap: 12px; margin: 0 0 2px; }
+.lieve-ds-detail-title > div { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.lieve-ds-detail-title h3 { margin: 0; overflow-wrap: anywhere; font: 600 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .lieve-ds-copy-ref { display: inline-flex; align-items: center; gap: 6px; padding: 3px 0; color: var(--ds-muted); background: transparent; font-size: 11px !important; }
 .lieve-ds-copy-ref svg { flex: 0 0 14px; width: 14px; height: 14px; }
 .lieve-ds-copy-ref:hover { color: var(--ds-focus); }
-.lieve-ds-detail-actions { display: flex; align-items: center; gap: 8px; }
+.lieve-ds-detail-actions { display: flex; align-items: center; gap: 6px; }
 .lieve-ds .lieve-ds-details .lieve-ds-detail-actions > button.lieve-ds-icon,
 .lieve-ds .lieve-ds-detail-title button.lieve-ds-copy-ref[data-ds-copy] { transition: border-color .15s, background .15s, color .15s !important; }
 /* Keep the existing Copy gradient, but fade it smoothly in and out like Cancel. */
@@ -150,10 +150,65 @@
 .lieve-ds-toggle > span { display: block; flex: 0 0 14px; width: 14px; height: 14px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(0,0,0,.15); transform: translateX(0); pointer-events: none; transition: transform .15s; }
 .lieve-ds-toggle[aria-checked="true"] { background: var(--lieve-gradient,linear-gradient(90deg,var(--lieve-accent-start,#16c6c0),var(--lieve-accent-end,#8044e3))); }
 .lieve-ds-toggle[aria-checked="true"] > span { transform: translateX(14px); }
-.lieve-ds-tabs { display: flex; gap: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--ds-border); }
-.lieve-ds-tabs button { position: relative; padding: 12px 0; color: var(--ds-muted); background: transparent; font-size: 12px; }
-.lieve-ds-tabs button[aria-selected="true"] { color: var(--ds-text); font-weight: 600; }
-.lieve-ds-tabs button[aria-selected="true"]::after { content: ''; position: absolute; height: 2px; bottom: -1px; left: 0; right: 0; background: var(--lieve-gradient,linear-gradient(90deg,var(--lieve-accent-start,#16c6c0),var(--lieve-accent-end,#8044e3))); border-radius: 2px; }
+/* Navigation uses the same rail in the admin workspaces and editor managers. */
+.lieve-ds .lieve-ui-tabs {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	gap: 4px;
+	min-width: 0;
+	padding: 4px;
+	border: 1px solid var(--lv-border-soft, var(--ds-border));
+	border-radius: 9px;
+	background: var(--lv-surface-2, var(--ds-soft));
+}
+.lieve-ds .lieve-ui-tabs > :is(button, a) {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	min-height: var(--lv-ui-control, 36px);
+	padding: 6px 10px;
+	gap: 6px;
+	border: 0;
+	border-radius: 6px !important;
+	background-color: transparent;
+	color: var(--lv-text-2, var(--ds-text));
+	box-shadow: none !important;
+	font: 550 13px/18px var(--lieve-ui-font);
+	text-align: center;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+	transition: background-color var(--lv-ui-feedback, .15s), color var(--lv-ui-feedback, .15s) !important;
+}
+.lieve-ds .lieve-ui-tabs > :is(button, a):not([aria-selected="true"], [aria-pressed="true"]):is(:hover, :focus-visible) {
+	background-color: var(--lv-surface-3, var(--ds-surface));
+	color: var(--lv-text, var(--ds-text));
+}
+.lieve-ds .lieve-ui-tabs > :is([aria-selected="true"], [aria-pressed="true"]) {
+	background: var(--lv-ui-selected, var(--ds-surface));
+	color: var(--lv-text, var(--ds-text));
+}
+.lieve-ds .lieve-ui-tabs > :focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+.lieve-ds .lieve-ui-tab-count {
+	flex-shrink: 0;
+	min-width: 18px;
+	padding: 0 4px;
+	border-radius: 4px;
+	background: var(--lv-surface, var(--ds-surface));
+	color: var(--lv-muted, var(--ds-muted));
+	font-size: 11px;
+	line-height: 18px;
+	font-variant-numeric: tabular-nums;
+}
+.lieve-ds .lieve-ds-tabs { margin: 0 0 18px; }
+@media (prefers-reduced-motion: reduce) {
+	.lieve-ds .lieve-ui-tabs > :is(button, a) { transition: none !important; }
+}
+@media (forced-colors: active) {
+	.lieve-ds .lieve-ui-tabs > :is([aria-selected="true"], [aria-pressed="true"]) { outline: 1px solid Highlight; outline-offset: -2px; }
+}
 .lieve-ds-fields { display: flex; flex-direction: column; gap: 18px; }
 .lieve-ds-field { display: flex; flex-direction: column; min-width: 0; gap: 6px; margin: 0; }
 .lieve-ds-field > span { color: var(--ds-muted); font-size: 12px; font-weight: 500; }
@@ -487,10 +542,10 @@
 .lieve-token-page .lieve-ds-sidebar nav svg { width: 16px; height: 16px; flex: 0 0 16px; }
 .lieve-token-page .lieve-ds-sidebar nav button span { min-width: 0; }
 .lieve-token-page .lieve-ds-sidebar nav button small { min-width: 22px; padding: 0 5px; border-radius: 5px; background: rgba(100,105,112,.07); text-align: center; }
-.lieve-token-page .lieve-ds-sidebar nav button.is-active { color: var(--lieve-accent-ink,#7040c1); }
+.lieve-token-page .lieve-ds-sidebar nav button.is-active { color: var(--lv-accent-text,var(--lieve-accent-ink,#7040c1)); }
 .lieve-token-page .lieve-ds-sidebar-note { padding: 24px 8px 0; font-size: 11px; line-height: 1.7; }
 .lieve-token-page .lieve-ds-sidebar-note strong, .lieve-token-page .lieve-ds-sidebar-note span { display: block; }
-.lieve-token-page .lieve-ds-sidebar-note strong { margin-bottom: 6px; color: #50575e; font-weight: 500; }
+.lieve-token-page .lieve-ds-sidebar-note strong { margin-bottom: 6px; color: var(--lv-text-2, #50575e); font-weight: 500; }
 .lieve-token-page .lieve-ds-library-head { min-height: 80px; padding: 20px 24px; }
 .lieve-token-page .lieve-ds-library-head h3 { font-size: 15px; }
 .lieve-token-page .lieve-ds-library-head span { display: block; margin-top: 3px; font-size: 11px; line-height: 1.5; }
@@ -509,20 +564,17 @@
 .lieve-token-page .lieve-ds-var-icon svg { width: 18px; height: 18px; }
 .lieve-token-page .lieve-ds-item.is-active .lieve-ds-var-icon { color: var(--lieve-accent-end,#8044e3); border-color: rgba(var(--lieve-accent-end-rgb,128,68,227),.22); }
 .lieve-token-page .lieve-ds-item-badge { flex: 0 0 auto; padding: 3px 7px; border: 1px solid var(--ds-border); border-radius: 6px; font-size: 10px; font-weight: 500; }
-.lieve-token-page .lieve-ds-item-badge[data-state="selective"] { background: var(--lieve-gradient-soft); color: var(--lieve-accent-ink,#7040c1); border-color: rgba(var(--lieve-accent-end-rgb,128,68,227),.22); }
+.lieve-token-page .lieve-ds-item-badge[data-state="selective"] { background: var(--lieve-gradient-soft); color: var(--lv-accent-text,var(--lieve-accent-ink,#7040c1)); border-color: rgba(var(--lieve-accent-end-rgb,128,68,227),.22); }
 .lieve-token-page .lieve-ds-item-badge[data-state="off"] { color: #8c8f94; background: var(--ds-soft); }
 .lieve-token-page .lieve-ds-bulk { padding: 12px 16px; gap: 8px; }
 .lieve-token-page .lieve-ds-details { padding: 24px; container: lieve-variable-inspector / inline-size; }
-.lieve-token-page .lieve-ds-kicker { color: #646970; letter-spacing: .08em; font-size: 10px; }
-.lieve-token-page .lieve-ds-detail-title { margin: 8px 0 16px; }
+.lieve-token-page .lieve-ds-kicker { color: var(--ds-muted); letter-spacing: .08em; font-size: 10px; }
 .lieve-token-page .lieve-ds-detail-title h3 { font-size: 18px; font-weight: 500; }
 .lieve-token-page .lieve-ds-copy-ref { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 0; }
 .lieve-token-page .lieve-ds-copy-ref svg { width: 14px; height: 14px; }
 .lieve-token-page .lieve-ds-detail-actions { min-height: 34px; }
-.lieve-token-page .lieve-ds-tabs { gap: 24px; margin-bottom: 24px; }
-.lieve-token-page .lieve-ds-tabs button { font-size: 13px; }
 .lieve-token-page .lieve-ds-fields { gap: 20px; }
-.lieve-token-page .lieve-ds-field > span { color: #50575e; font-size: 12px; }
+.lieve-token-page .lieve-ds-field > span { color: var(--lv-text-2, #50575e); font-size: 12px; }
 .lieve-token-page .lieve-ds-field :is(input, textarea, select) { min-height: 40px; padding: 9px 12px; border-radius: var(--lieve-radius-sm); font-size: 13px; }
 .lieve-token-page .lieve-ds-field :is(input, textarea, select):focus { border-color: var(--lieve-accent-end,#8044e3); box-shadow: var(--lieve-ring); outline: none; }
 .lieve-token-page .lieve-ds-empty { display: flex; flex-direction: column; align-items: center; max-width: 380px; margin: 60px auto; padding: 0 24px; }
@@ -582,7 +634,7 @@ html:has(.lieve-token-page [data-ds-action-layer]:not([hidden])) { overflow: hid
 	transform: none !important;
 	transition: border-color .15s, background .15s, color .15s !important;
 }
-.lieve-admin-page.lieve-token-page .lieve-ds :is(.lieve-conditions-cancel, .lieve-ds-quiet, .lieve-ds-action-buttons button, .lieve-condition-add, .lieve-condition-more):not(:disabled):is(:hover, :focus-visible, :active) { border-color: var(--lieve-accent-end,#8044e3) !important; background: var(--lieve-gradient-soft) !important; color: var(--lieve-accent-ink,#7040c1) !important; }
+.lieve-admin-page.lieve-token-page .lieve-ds :is(.lieve-conditions-cancel, .lieve-ds-quiet, .lieve-ds-action-buttons button, .lieve-condition-add, .lieve-condition-more):not(:disabled):is(:hover, :focus-visible, :active) { border-color: var(--lieve-accent-end,#8044e3) !important; background: var(--lieve-gradient-soft) !important; color: var(--lv-accent-text,var(--lieve-accent-ink,#7040c1)) !important; }
 .lieve-admin-page.lieve-token-page .lieve-ds :is(.lieve-ds-footer, .lieve-ds-action-dialog footer) .lieve-conditions-cancel { min-width: 112px; }
 .lieve-admin-page.lieve-token-page .lieve-ds .lieve-ds-bulk .lieve-ds-quiet { min-height: 32px; padding: 0 10px; font-size: 12px !important; line-height: 30px !important; }
 .lieve-admin-page.lieve-token-page .lieve-conditions-save:is(:hover, :focus, :focus-visible, :active) { box-shadow: none !important; }
@@ -594,8 +646,8 @@ html:has(.lieve-token-page [data-ds-action-layer]:not([hidden])) { overflow: hid
 .lieve-admin-page.lieve-token-page .lieve-ds button:focus-visible { outline: 2px solid var(--lieve-accent-end,#8044e3) !important; outline-offset: 3px; }
 .lieve-token-page button svg { width: 16px; height: 16px; flex: 0 0 auto; pointer-events: none; }
 .lieve-token-page button.lieve-ds-icon { width: 32px; height: 32px; min-width: 32px; border-radius: var(--lieve-radius-sm); }
-.lieve-token-page .lieve-ds-icon:not(.is-danger):is(:hover, :focus-visible) { color: var(--lieve-accent-ink,#7040c1); background: var(--lieve-gradient-soft); }
-.lieve-token-page .lieve-ds-tabs button:is(:hover, :focus-visible), .lieve-token-page .lieve-ds-copy-ref:is(:hover, :focus-visible) { color: var(--lieve-accent-ink,#7040c1); }
+.lieve-token-page .lieve-ds-icon:not(.is-danger):is(:hover, :focus-visible) { color: var(--lv-accent-text,var(--lieve-accent-ink,#7040c1)); background: var(--lieve-gradient-soft); }
+.lieve-token-page .lieve-ds-copy-ref:is(:hover, :focus-visible) { color: var(--lv-accent-text,var(--lieve-accent-ink,#7040c1)); }
 .lieve-token-page .lieve-ds-toggle { transition: background .15s !important; }
 .lieve-token-page .lieve-ds-toggle span { transition: transform .15s; }
 /* Colors is the same workspace, with only color-specific controls added. */
@@ -729,9 +781,9 @@ html:has(.lieve-token-page [data-ds-action-layer]:not([hidden])) { overflow: hid
 .lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button.lieve-ds-select-trigger:hover { border-color: rgba(var(--lieve-accent-end-rgb,128,68,227),.4) !important; }
 .lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button.lieve-ds-select-trigger:is([aria-expanded="true"], :focus-visible) { border-color: var(--ds-focus) !important; outline: none !important; box-shadow: var(--lieve-ring, 0 0 0 3px rgba(var(--lieve-accent-end-rgb,128,68,227),.16)) !important; }
 .lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button:is(.lieve-conditions-cancel, .lieve-ds-icon)::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--lieve-condition-gradient-soft); opacity: 0; pointer-events: none; transition: opacity .15s ease; }
-.lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button:is(.lieve-conditions-cancel, .lieve-ds-icon):not(:disabled):is(:hover, :focus-visible) { border-color: var(--ds-focus) !important; color: var(--lieve-accent-ink,#7040c1) !important; background: transparent !important; }
+.lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button:is(.lieve-conditions-cancel, .lieve-ds-icon):not(:disabled):is(:hover, :focus-visible) { border-color: var(--ds-focus) !important; color: var(--lv-accent-text,var(--lieve-accent-ink,#7040c1)) !important; background: transparent !important; }
 .lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button:is(.lieve-conditions-cancel, .lieve-ds-icon):not(:disabled):is(:hover, :focus-visible)::before { opacity: 1; }
-.lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button.lieve-conditions-save { border-top: 1px solid transparent !important; border-bottom: 1px solid transparent !important; border-left: 0 !important; border-right: 0 !important; color: #fff !important; background: var(--lieve-condition-gradient) !important; transition: opacity .15s ease, box-shadow .15s ease !important; }
+.lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button.lieve-conditions-save { border-top: 1px solid transparent !important; border-bottom: 1px solid transparent !important; border-left: 0 !important; border-right: 0 !important; color: var(--lieve-modal-action-text, #fff) !important; background: var(--lieve-modal-action-bg, var(--lieve-condition-gradient)) !important; transition: opacity .15s ease, box-shadow .15s ease !important; }
 .lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button.lieve-conditions-save:not(:disabled) { opacity: 1; }
 .lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button.lieve-conditions-save:not(:disabled):is(:hover, :focus-visible) { opacity: .85; }
 .lieve-ds .lieve-ds-action-layer[data-ds-action] .lieve-ds-action-dialog button:focus:not(:focus-visible) { outline: none !important; }
@@ -789,7 +841,7 @@ html:has(.lieve-token-page [data-ds-action-layer]:not([hidden])) { overflow: hid
 .lieve-ds[data-design-manager] .lieve-ds-bulk button.lieve-ds-quiet { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--ds-border) !important; border-radius: 8px !important; color: #50575e !important; background: transparent !important; box-shadow: none !important; font-size: 12px !important; font-weight: 500 !important; line-height: 30px !important; transition: border-color .15s, background .15s, color .15s !important; }
 .lieve-ds[data-design-manager] .lieve-ds-bulk button.lieve-ds-icon[data-ds-clear-selection] { position: relative; isolation: isolate; flex: 0 0 32px; width: 32px; height: 32px; padding: 7px; color: var(--ds-muted); background: transparent !important; box-shadow: none !important; transition: border-color .15s, background .15s, color .15s !important; }
 .lieve-ds[data-design-manager] .lieve-ds-bulk button:is(.lieve-ds-quiet, .lieve-ds-icon)::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--lieve-condition-gradient-soft); opacity: 0; pointer-events: none; transition: opacity .15s ease; }
-.lieve-ds[data-design-manager] .lieve-ds-bulk button:is(.lieve-ds-quiet, .lieve-ds-icon):not(:disabled):is(:hover, :focus-visible) { color: var(--lieve-accent-ink,#7040c1) !important; border-color: var(--ds-focus) !important; background: transparent !important; }
+.lieve-ds[data-design-manager] .lieve-ds-bulk button:is(.lieve-ds-quiet, .lieve-ds-icon):not(:disabled):is(:hover, :focus-visible) { color: var(--lv-accent-text,var(--lieve-accent-ink,#7040c1)) !important; border-color: var(--ds-focus) !important; background: transparent !important; }
 .lieve-ds[data-design-manager] .lieve-ds-bulk button:is(.lieve-ds-quiet, .lieve-ds-icon):not(:disabled):is(:hover, :focus-visible)::before { opacity: 1; }
 .lieve-ds[data-design-manager] .lieve-ds-bulk button svg { width: 14px; height: 14px; flex: 0 0 auto; pointer-events: none; }
 .lieve-ds[data-design-manager] .lieve-ds-bulk button:focus:not(:focus-visible) { outline: none !important; }

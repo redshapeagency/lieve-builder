@@ -25,7 +25,6 @@
 	flex-wrap: wrap;
 }
 .edit-php.post-type-lieve_template .subsubsub li { margin: 0; font-size: 0; }
-/* Base/selected status skins are shared with Settings in admin.css. */
 .edit-php.post-type-lieve_template .subsubsub a .count { color: inherit; font-size: inherit; font-weight: inherit; font-variant-numeric: tabular-nums; }
 .edit-php.post-type-lieve_template #posts-filter { margin: 0; }
 .edit-php.post-type-lieve_template #posts-filter,
@@ -175,7 +174,7 @@
 /* Retain native checkbox names/IDs and full-cell labels for bulk/Shift selection. */
 .edit-php.post-type-lieve_template #posts-filter .wp-list-table .check-column { width: 34px; padding: 20px 4px; text-align: center; }
 .edit-php.post-type-lieve_template #posts-filter .wp-list-table :is(thead, tfoot) .check-column { padding: 13px 4px; }
-.edit-php.post-type-lieve_template #posts-filter .check-column input[type="checkbox"] { appearance: none; position: relative; width: 16px; height: 16px; margin: 0; border: 1px solid #c4c8d0; border-radius: 4px; background: #fff; box-shadow: none; cursor: pointer; }
+.edit-php.post-type-lieve_template #posts-filter .check-column input[type="checkbox"] { appearance: none; position: relative; width: 16px; height: 16px; margin: 0; border: 1px solid #c4c8d0; border-radius: 4px; background: var(--lieve-surface); box-shadow: none; cursor: pointer; }
 .edit-php.post-type-lieve_template #posts-filter .check-column input:checked,
 .edit-php.post-type-lieve_template #posts-filter .check-column input:indeterminate { border: 0; background: var(--lieve-gradient); }
 .edit-php.post-type-lieve_template #posts-filter .check-column input:checked::before { content: ''; position: absolute; display: block; float: none; top: 50%; left: 50%; width: 4px; height: 8px; margin: 0; border: solid white; border-width: 0 2px 2px 0; transform: translate(-50%, -60%) rotate(45deg); }
@@ -185,7 +184,7 @@
 .edit-php.post-type-lieve_template #posts-filter .check-column input:disabled { opacity: .45; cursor: default; }
 .edit-php.post-type-lieve_template #posts-filter .check-column label:hover { background: transparent; }
 .edit-php.post-type-lieve_template #posts-filter input { caret-color: var(--lieve-violet); }
-.edit-php.post-type-lieve_template #posts-filter ::selection { background: #e9def8; color: var(--lieve-text); }
+.edit-php.post-type-lieve_template #posts-filter ::selection { background: rgba(var(--lieve-accent-end-rgb), .18); color: var(--lieve-text); }
 .edit-php.post-type-lieve_template .subsubsub a:focus-visible,
 .edit-php.post-type-lieve_template #posts-filter :is(a, button, input[type="checkbox"], .button):focus-visible { outline: 2px solid var(--lieve-violet) !important; outline-offset: 3px; box-shadow: none; }
 .edit-php.post-type-lieve_template #posts-filter .tablenav-pages .current-page:focus { border-color: var(--lieve-violet); outline: none; box-shadow: var(--lieve-ring); }

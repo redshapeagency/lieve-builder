@@ -11,6 +11,8 @@ add_action( 'load-admin_page_lieve-new-template', 'lieve_load_new_template_page'
 add_filter( 'admin_title', 'lieve_management_admin_title' );
 add_action( 'load-post-new.php', 'lieve_redirect_native_template_creation' );
 add_action( 'admin_enqueue_scripts', 'lieve_template_admin_assets' );
+add_action( 'admin_enqueue_scripts', 'lieve_management_workspace_assets', 100 );
+add_filter( 'admin_body_class', 'lieve_management_body_class' );
 add_action( 'all_admin_notices', 'lieve_render_template_library_header', 0 );
 add_action( 'admin_post_lieve_create_template', 'lieve_handle_create_template' );
 add_filter( 'manage_' . LIEVE_TEMPLATE_POST_TYPE . '_posts_columns', 'lieve_template_admin_columns' );

@@ -45,7 +45,6 @@
 .lieve-font-file small { display: block; margin-top: 4px; color: var(--ds-muted); font-size: 11px; overflow-wrap: anywhere; }
 .lieve-font-file .lieve-ds-field input { min-height: 34px; padding: 6px 8px; }
 .lieve-font-preload { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--ds-muted); }
-.lieve-font-preload .lieve-ds-toggle { transform: scale(.85); transform-origin: right; }
 .lieve-font-select { position: relative; min-width: 0; }
 .lieve-fonts .lieve-font-select > button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--ds-border) !important; border-radius: 8px; background: var(--ds-surface); color: var(--ds-text); text-align: left; transition: border-color .15s, background .15s, color .15s !important; }
 .lieve-font-select > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -59,7 +58,7 @@
 .lieve-fonts .lieve-ds-action-dialog header h3 { margin: 0; }
 .lieve-fonts .lieve-ds-action-dialog header p { margin: 6px 0 0; font-size: 12px; color: var(--ds-muted); }
 .lieve-font-dialog-body { padding: 24px; overflow: auto; min-height: 0; }
-.lieve-font-dialog-error { margin: 0 24px 16px; color: #b32d2e; font-size: 12px; line-height: 1.6; }
+.lieve-font-dialog-error { margin: 0 24px 16px; color: var(--lieve-admin-danger, #b32d2e); font-size: 12px; line-height: 1.6; }
 .lieve-font-catalog-tools { display: grid; grid-template-columns: 1fr 190px; gap: 12px; margin-bottom: 18px; }
 .lieve-font-catalog { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(260px,1fr); min-height: 320px; gap: 24px; }
 .lieve-font-catalog-list { max-height: 350px; overflow: auto; padding-right: 12px; border-right: 1px solid var(--ds-border); }
@@ -74,13 +73,13 @@
 .lieve-font-upload strong { display: block; font-size: 14px; margin-bottom: 6px; }
 .lieve-font-upload p { color: var(--ds-muted); font-size: 12px; }
 .lieve-font-upload input { max-width: 100%; }
-.lieve-font-upload input::file-selector-button { min-height: 40px; margin-right: 10px; padding: 0 14px; border: 1px solid #e6e8ec; border-radius: 8px; background: transparent; color: #50575e; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: border-color .15s, background .15s, color .15s !important; }
+.lieve-font-upload input::file-selector-button { min-height: 40px; margin-right: 10px; padding: 0 14px; border: 1px solid var(--ds-border); border-radius: 8px; background: transparent; color: var(--lv-text-2, #50575e); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: border-color .15s, background .15s, color .15s !important; }
 .lieve-font-upload input::file-selector-button:hover { border-color: var(--ds-focus); background: var(--lieve-gradient-soft); color: var(--ds-focus); }
 .lieve-font-upload input:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 4px; border-radius: 8px; }
 .lieve-font-upload-row { display: grid; grid-template-columns: minmax(0,1fr) 130px 120px; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--ds-border); }
 .lieve-font-upload-row > span { overflow-wrap: anywhere; font-size: 12px; }
 .lieve-font-dialog-progress { margin-right: auto; color: var(--ds-muted); font-size: 12px; align-self: center; }
-.lieve-fonts .lieve-ds-footer [data-font-status].is-error { color: #b32d2e; }
+.lieve-fonts .lieve-ds-footer [data-font-status].is-error { color: var(--lieve-admin-danger, #b32d2e); }
 @media (max-width: 1280px) { .lieve-fonts .lieve-font-workspace { grid-template-columns: 150px minmax(220px, 30%) minmax(0,1fr); } .lieve-font-file { grid-template-columns: minmax(0,1fr) auto; } .lieve-font-file > .lieve-ds-field { grid-row: 2; } .lieve-font-toolbar-note { display: none; } .lieve-fonts .lieve-ds-toolbar .lieve-ds-search { margin-right: auto; } }
 @media (max-width: 1040px) { .lieve-fonts .lieve-font-workspace { grid-template-columns: 150px minmax(0,1fr); } .lieve-fonts .lieve-ds-details { grid-column: 1/-1; } .lieve-font-empty { min-height: 250px; } }
 @media (max-width: 600px) { .lieve-fonts .lieve-ds-toolbar .lieve-ds-search { width: 100%; min-width: 0; flex-basis: 100%; } .lieve-fonts .lieve-font-workspace { grid-template-columns: minmax(0,1fr); } .lieve-fonts .lieve-ds-sidebar { padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--ds-border); } .lieve-fonts .lieve-ds-sidebar nav { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; } .lieve-fonts .lieve-ds-sidebar nav button { width: auto; padding: 8px; font-size: 11px; } .lieve-fonts .lieve-ds-sidebar .lieve-ds-section-title, .lieve-fonts .lieve-ds-sidebar-note, .lieve-font-state { display: none; } .lieve-fonts .lieve-ds-details { padding: 20px 16px; } .lieve-font-catalog, .lieve-font-catalog-tools, .lieve-font-fields { grid-template-columns: minmax(0,1fr); } .lieve-font-catalog-list { max-height: 200px; border-right: 0; border-bottom: 1px solid var(--ds-border); } .lieve-font-dialog-body { padding: 16px; } .lieve-font-upload-row { grid-template-columns: repeat(2,minmax(0,1fr)); } .lieve-font-upload-row > span { grid-column: 1/-1; } .lieve-fonts .lieve-ds-footer { gap: 10px; } .lieve-fonts .lieve-ds-toolbar > button { padding: 0 12px; } }

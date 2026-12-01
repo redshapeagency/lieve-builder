@@ -167,5 +167,13 @@ function lieve_head_control_config( $id = 0, $template = false ) {
 function lieve_head_settings_panel( $settings ) {
 	?><header class="lieve-settings-section-head"><h2><?php esc_html_e( 'Site head output', 'lieve-builder' ); ?></h2><p><?php esc_html_e( 'Choose which HTML head elements reach visitors. Pages inherit these settings unless you override them in the builder.', 'lieve-builder' ); ?></p></header>
 	<input type="hidden" data-setting data-setting-head name="<?php echo esc_attr( LIEVE_SETTINGS_OPTION ); ?>[head_items]" value="<?php echo esc_attr( wp_json_encode( (object) $settings['head_items'] ) ); ?>">
+	<div class="lieve-ds-field lieve-settings-select lieve-settings-head-source" data-head-source-field hidden>
+		<label for="lieve-head-scan-source"><?php esc_html_e( 'Scan source', 'lieve-builder' ); ?></label>
+		<select id="lieve-head-scan-source" aria-label="<?php esc_attr_e( 'Scan source', 'lieve-builder' ); ?>" aria-describedby="lieve-head-scan-source-help" data-head-scan-source data-settings-select data-settings-lookup="<?php echo esc_url( rest_url( 'lieve/v1/settings/head-sources' ) ); ?>" data-settings-search="<?php esc_attr_e( 'Search published content', 'lieve-builder' ); ?>">
+			<option value=""><?php esc_html_e( 'Homepage', 'lieve-builder' ); ?></option>
+		</select>
+		<?php echo lieve_output_select_trigger( __( 'Scan source', 'lieve-builder' ), __( 'Homepage', 'lieve-builder' ) ); ?>
+		<p class="lieve-ds-help" id="lieve-head-scan-source-help"><?php esc_html_e( 'Scan results reflect the selected page. Saved controls apply site-wide.', 'lieve-builder' ); ?></p>
+	</div>
 	<div data-head-settings></div><noscript><p><?php esc_html_e( 'Enable JavaScript to manage individual HEAD elements.', 'lieve-builder' ); ?></p></noscript><?php
 }

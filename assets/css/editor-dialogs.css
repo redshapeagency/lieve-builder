@@ -80,23 +80,6 @@
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal button:focus-visible { outline: 2px solid var(--lv-violet) !important; outline-offset: 3px; box-shadow: none !important; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal button > svg { width: 16px; height: 16px; flex: 0 0 auto; pointer-events: none; }
 
-/* Inspector navigation is distinct from the shared Light/Dark preview segment. */
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-tabs { display: flex; gap: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; }
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-tabs { margin: 0 0 24px; }
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-tabs button {
-	position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 12px; flex: 1; gap: 6px;
-	border: 1px solid var(--lv-border) !important; border-radius: var(--lv-radius-sm); color: var(--lv-text-2) !important; background: transparent !important; box-shadow: none !important;
-	font: 500 13px/36px var(--lv-font-ui); transition: border-color .15s, background .15s, color .15s !important;
-}
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-tabs button::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--lv-gradient-soft); opacity: 0; pointer-events: none; transition: opacity .15s ease; }
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-tabs button:is(:hover, :focus-visible)::before { opacity: 1; }
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-tabs button:is([aria-selected="true"], [aria-pressed="true"]) {
-	padding-inline: 13px; border-top: 1px solid transparent !important; border-bottom: 1px solid transparent !important; border-left: 0 !important; border-right: 0 !important;
-	background: var(--lv-gradient) !important; color: #fff !important; transition: opacity .15s ease, box-shadow .15s ease !important;
-}
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-tabs button:is([aria-selected="true"], [aria-pressed="true"]):hover { opacity: .85; }
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-tabs button::after,
-#lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-tabs button:is([aria-selected="true"], [aria-pressed="true"])::before { content: none; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-mode { min-height: 40px; }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-mode button { height: 32px; min-height: 32px; font: 500 12px/20px var(--lv-font-ui); }
 #lieve-builder-app[data-color-mode] .lieve-editor-manager-modal .lieve-ds-mode button[aria-pressed="true"] { color: var(--lv-accent-text); }

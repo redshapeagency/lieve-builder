@@ -13,7 +13,7 @@
 	--lv-muted: #9aa8bd;
 	--lv-danger: #ff929e;
 	--lv-accent-text: var(--lieve-accent-tint,#c8aaff);
-	--lv-gradient-soft: linear-gradient(90deg, rgba(var(--lieve-accent-start-rgb,22,198,192),.16), rgba(var(--lieve-accent-end-rgb,128,68,227),.22));
+	--lv-gradient-soft: linear-gradient(90deg, rgba(var(--lieve-accent-start-rgb,22,198,192),var(--lv-ui-hover-start,.16)) 0%, rgba(var(--lieve-accent-end-rgb,128,68,227),var(--lv-ui-hover-end,.22)) 100%);
 	--lv-gradient-faint: linear-gradient(90deg, rgba(var(--lieve-accent-start-rgb,22,198,192),.06), rgba(var(--lieve-accent-end-rgb,128,68,227),.08));
 	background: var(--lv-bg);
 }

@@ -5,28 +5,16 @@
 	--lv-dock-inset: 11px;
 	--lv-dock-radius: 13px;
 	--lv-nav-width: 64px;
-	--lv-bg: #eeedea;
-	--lv-surface: #fcfcfa;
-	--lv-surface-2: #f5f4f1;
-	--lv-surface-3: #eeede9;
-	--lv-border: #d7d6cf;
-	--lv-border-soft: #e6e5df;
-	--lv-text: #222521;
-	--lv-text-2: #42473f;
-	--lv-muted: #626960;
 	--lv-ui-space-1: 4px;
 	--lv-ui-space-2: 8px;
 	--lv-ui-space-3: 12px;
 	--lv-ui-space-4: 16px;
 	--lv-ui-space-6: 24px;
-	--lv-ui-control: 36px;
 	--lv-ui-compact: 32px;
 	--lv-ui-copy: 12px;
 	--lv-ui-meta: 11px;
-	--lv-ui-feedback: .15s;
 	--lv-ui-enter: .18s;
 	--lv-ui-exit: .12s;
-	--lv-ui-field-surface: var(--lv-surface);
 	--lv-ui-rail: var(--lv-surface-3);
 	--lv-ui-canvas: color-mix(in srgb, var(--lv-bg) 84%, var(--lv-border));
 	--lv-ui-panel-head: var(--lv-surface-2);
@@ -39,19 +27,9 @@
 	--lv-inspector-control-height: var(--lv-ui-control);
 }
 #lieve-builder-app[data-color-mode="dark"] {
-	--lv-ui-field-surface: var(--lv-surface-2);
 	--lv-ui-rail: var(--lv-bg);
 	--lv-ui-canvas: var(--lv-bg);
 	--lv-ui-popover-shadow: 0 2px 5px rgb(0 0 0 / 20%), 0 14px 30px rgb(0 0 0 / 38%);
-	--lv-bg: #1b1d1c;
-	--lv-surface: #262826;
-	--lv-surface-2: #2c2e2c;
-	--lv-surface-3: #323632;
-	--lv-border: #454942;
-	--lv-border-soft: #373b36;
-	--lv-text: #f3f4ed;
-	--lv-text-2: #d7dbd0;
-	--lv-muted: #acb4a7;
 	--lv-ui-grid-line: color-mix(in srgb, var(--lv-muted) 13%, transparent);
 }
 
@@ -464,7 +442,7 @@
 }
 #lieve-builder-app :is(.lieve-workspace-tabs, .lieve-inspector-tabs, .lieve-style-categories) > [role="tab"][aria-selected="true"] {
 	border: 0;
-	background: var(--lv-gradient) center bottom / 100% 2px no-repeat var(--lv-surface-3);
+	background: var(--lv-ui-selected);
 	color: var(--lv-text);
 	box-shadow: none;
 	opacity: 1;
@@ -496,7 +474,7 @@
 }
 #lieve-builder-app .lieve-history-actions > .lieve-icon-button { width: 34px; height: 34px; min-height: 34px; flex: 0 0 34px; border: 0; border-radius: 6px; }
 #lieve-builder-app .lieve-header-actions :is(#lieve-templates-open, #lieve-preview-link) { min-height: 36px; border: 0; }
-#lieve-builder-app .lieve-header-actions #lieve-save { border: 0; background: var(--lv-gradient) center bottom / 100% 3px no-repeat var(--lv-text); color: var(--lv-surface); }
+#lieve-builder-app .lieve-header-actions #lieve-save { border: 0; background: var(--lv-ui-save); color: var(--lv-surface); }
 #lieve-builder-app .lieve-document-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #lieve-builder-app .lieve-document-title { min-width: 0; }
 #lieve-builder-app .lieve-template-settings .lieve-ds-select-trigger { min-height: var(--lv-ui-control); }

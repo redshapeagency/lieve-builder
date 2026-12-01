@@ -1,0 +1,313 @@
+/* Match the builder across Lieve's management pages. WordPress keeps its own shell. */
+.lieve-admin-chrome {
+	--lieve-admin-inset: 20px;
+	--lieve-admin-panel-inset: 24px;
+	--lieve-admin-gap: 12px;
+	--lieve-admin-radius: 13px;
+	--lieve-admin-accent-text: var(--lv-ui-hover-text);
+	--lieve-admin-success: #216b4b;
+	--lieve-admin-danger: #a32736;
+	--lieve-admin-warning: #775324;
+	background: var(--lv-bg);
+}
+.lieve-admin-chrome.lieve-admin-dark {
+	--lieve-admin-success: #8ed8ac;
+	--lieve-admin-danger: #ff9ca7;
+	--lieve-admin-warning: #edcc91;
+}
+.lieve-admin-chrome.lieve-admin-dark #wpfooter { color: var(--lv-muted); }
+.lieve-admin-chrome.lieve-admin-dark #wpfooter a { color: var(--lieve-admin-accent-text); }
+.lieve-admin-chrome.lieve-admin-dark :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin) { color-scheme: dark; }
+.lieve-admin-chrome,
+.lieve-admin-chrome .lieve-admin-page {
+	--lieve-surface: var(--lv-surface);
+	--lieve-surface-2: var(--lv-surface-2);
+	--lieve-surface-3: var(--lv-surface-3);
+	--lieve-border: var(--lv-border);
+	--lieve-border-soft: var(--lv-border-soft);
+	--lieve-text: var(--lv-text);
+	--lieve-text-2: var(--lv-text-2);
+	--lieve-muted: var(--lv-muted);
+	--lieve-radius-lg: var(--lieve-admin-radius);
+	--lieve-shadow: none;
+	--lv-accent-text: var(--lieve-admin-accent-text);
+}
+.lieve-admin-chrome .lieve-admin-page {
+	margin-top: 20px;
+	color: var(--lv-text);
+	font-family: var(--lieve-ui-font);
+}
+.lieve-admin-chrome .lieve-admin-header {
+	min-height: 64px;
+	padding: 10px var(--lieve-admin-inset);
+	border: 1px solid var(--lv-border);
+	border-radius: var(--lieve-admin-radius);
+	background: var(--lv-surface);
+}
+.lieve-admin-chrome .lieve-admin-logo { width: 31px; height: 31px; margin-right: 12px; }
+.lieve-admin-chrome .lieve-admin-title-wrap { padding: 1px 0 1px 12px; gap: 3px; border-left-color: var(--lv-border-soft); }
+.lieve-admin-chrome .lieve-admin-title-wrap h1 { font: 650 18px/22px var(--lieve-ui-font); letter-spacing: -.02em; }
+.lieve-admin-chrome .lieve-admin-title-wrap p { color: var(--lv-muted); font: 400 12px/17px var(--lieve-ui-font); letter-spacing: normal; }
+.lieve-admin-chrome .lieve-admin-page > :is(.lieve-ds-page-card, .lieve-overview-workspace, .lieve-create-form, .lieve-template-complete, .lieve-settings-card),
+.lieve-admin-chrome.edit-php.post-type-lieve_template #wpbody-content > .wrap:not(.lieve-template-library-heading) {
+	margin-top: var(--lieve-admin-gap);
+}
+.lieve-admin-chrome .lieve-admin-page :is(.lieve-ds-page-card, .lieve-settings-card, .lieve-form-card, .lieve-template-complete) {
+	border-color: var(--lv-border);
+	border-radius: var(--lieve-admin-radius);
+	background: var(--lv-surface);
+	box-shadow: none;
+}
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter) :is(.description, .howto) { color: var(--lv-muted); }
+
+/* Forms, library dialogs and portaled condition pickers use the same palette. */
+.lieve-admin-chrome .lieve-modal-skin {
+	--lieve-modal-action-bg: var(--lv-ui-save);
+	--lieve-modal-action-text: var(--lv-surface);
+	--lieve-admin-modal-hover-content: none;
+}
+.lieve-admin-chrome .lieve-ds {
+	--ds-border: var(--lv-border);
+	--ds-soft: var(--lv-surface-2);
+	--ds-surface: var(--lv-surface);
+	--ds-text: var(--lv-text);
+	--ds-muted: var(--lv-muted);
+	--ds-focus: var(--lieve-violet);
+	font-family: var(--lieve-ui-font);
+}
+.lieve-admin-chrome :is(.lieve-conditions-builder, .lieve-conditions-popup, .lieve-modal-skin, .lieve-condition-picker-menu) {
+	--lieve-condition-border: var(--lv-border);
+	--lieve-condition-soft: var(--lv-surface-2);
+	--lieve-condition-text: var(--lv-text);
+	--lieve-condition-muted: var(--lv-muted);
+}
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin) :is(button, input, select) { font-family: var(--lieve-ui-font); }
+
+.lieve-admin-chrome :is(.lieve-admin-page .lieve-ds, .lieve-admin-page .lieve-responsive-manager, .lieve-conditions-popup, .lieve-condition-picker-menu, .lieve-modal-skin, .lieve-template-create-page, #posts-filter)
+	:is(select, textarea, input:is([type="text"], [type="number"], [type="url"], [type="search"], [type="email"], :not([type])), button:is(.lieve-ds-select-trigger, .lieve-condition-picker-trigger)) {
+	--lieve-field-border: var(--lv-border);
+	min-height: var(--lv-ui-control);
+	border: 1px solid var(--lieve-field-border) !important;
+	border-radius: var(--lieve-radius-sm);
+	background-color: var(--lv-ui-field-surface) !important;
+	color: var(--lv-text) !important;
+	box-shadow: none !important;
+	transition: border-color var(--lv-ui-feedback), box-shadow var(--lv-ui-feedback), background-color var(--lv-ui-feedback) !important;
+}
+.lieve-admin-chrome :is(.lieve-admin-page .lieve-ds, .lieve-admin-page .lieve-responsive-manager, .lieve-template-create-page, .lieve-conditions-popup, .lieve-condition-picker-menu, .lieve-modal-skin, #posts-filter)
+	:is(input:is([type="text"], [type="number"], [type="url"], [type="search"], [type="email"], :not([type])):focus, textarea:focus, select:focus, button:is(.lieve-ds-select-trigger, .lieve-condition-picker-trigger):is([aria-expanded="true"], :focus-visible):not(.lieve-select-pointer-return)) {
+	--lieve-field-border: var(--lieve-violet);
+	box-shadow: var(--lieve-ring) !important;
+	outline: none;
+}
+.lieve-admin-chrome :is(.lieve-admin-page, .lieve-modal-skin, #posts-filter) ::placeholder { color: var(--lv-muted); opacity: 1; }
+/* These searches already have a separate focusable field container. */
+.lieve-admin-chrome .lieve-admin-page .lieve-ds .lieve-ds-search {
+	background: var(--lv-ui-field-surface);
+	transition: border-color var(--lv-ui-feedback), box-shadow var(--lv-ui-feedback);
+}
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter) .lieve-ds .lieve-ds-search input[type="search"],
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter) .lieve-ds .lieve-ds-search input[type="search"]:focus {
+	border: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+}
+.lieve-admin-chrome .lieve-ds-search:focus-within { border-color: var(--lieve-violet); box-shadow: var(--lieve-ring); }
+
+/* Interpolate the gradient on native submit inputs as well as links and buttons. */
+@property --lieve-admin-hover-progress {
+	syntax: "<number>";
+	inherits: false;
+	initial-value: 0;
+}
+.lieve-admin-chrome :is(
+	.lieve-admin-page, #posts-filter, .lieve-modal-skin, .lieve-condition-picker-menu
+) :is(
+	.lieve-admin-button, .lieve-conditions-cancel, .lieve-conditions-save, .lieve-ds-quiet, .lieve-condition-add, .lieve-condition-more, .inline-edit-save .button
+),
+.lieve-admin-chrome.edit-php #posts-filter :is(.tablenav .actions, .search-box, .pagination-links) .button,
+.lieve-admin-chrome.edit-php .subsubsub a,
+.lieve-admin-chrome .lieve-font-upload input::file-selector-button,
+.lieve-admin-chrome :is(
+	.lieve-admin-page, .lieve-modal-skin
+) :is(
+	.lieve-ds-icon, .lieve-conditions-close, .lieve-condition-remove, .lieve-responsive-remove
+) {
+	--lieve-admin-hover-progress: 0;
+	--lieve-admin-hover-gradient: linear-gradient(90deg, rgba(var(--lieve-accent-start-rgb), calc(var(--lv-ui-hover-start) * var(--lieve-admin-hover-progress))) 0%, rgba(var(--lieve-accent-end-rgb), calc(var(--lv-ui-hover-end) * var(--lieve-admin-hover-progress))) 100%);
+	border-color: var(--lieve-admin-action-border, var(--lv-border)) !important;
+	background: var(--lieve-admin-action-bg, var(--lieve-admin-hover-gradient)) !important;
+	color: var(--lieve-admin-action-text, var(--lv-text-2)) !important;
+	box-shadow: none !important;
+	transition: border-color var(--lv-ui-feedback), background-color var(--lv-ui-feedback), color var(--lv-ui-feedback), --lieve-admin-hover-progress var(--lv-ui-feedback) ease, opacity var(--lv-ui-feedback) ease !important;
+}
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin, .lieve-condition-picker-menu)
+	:is(.lieve-admin-button, .lieve-conditions-cancel, .lieve-conditions-save, .lieve-ds-quiet, .lieve-condition-add, .lieve-condition-more, .inline-edit-save .button) {
+	min-height: var(--lv-ui-control);
+	padding-block: 6px;
+	border: 1px solid var(--lieve-admin-action-border, var(--lv-border)) !important;
+	border-radius: var(--lieve-radius-sm) !important;
+	font: 550 13px/18px var(--lieve-ui-font) !important;
+}
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin, .lieve-condition-picker-menu)
+	:is(.lieve-admin-button, .lieve-conditions-cancel, .lieve-conditions-save, .lieve-ds-quiet, .lieve-condition-add, .lieve-condition-more, .inline-edit-save .button):where(:not(:disabled, [aria-disabled="true"])):is(:hover, :focus-visible),
+.lieve-admin-chrome.edit-php #posts-filter :is(.tablenav .actions, .search-box, .pagination-links) .button:where(:not(:disabled, [aria-disabled="true"], .disabled)):is(:hover, :focus-visible),
+.lieve-admin-chrome.edit-php .subsubsub a:not(.current):is(:hover, :focus-visible),
+.lieve-admin-chrome .lieve-font-upload input:not(:disabled):is(:hover, :focus-visible)::file-selector-button,
+.lieve-admin-chrome :is(.lieve-admin-page, .lieve-modal-skin)
+	:is(.lieve-ds-icon, .lieve-conditions-close, .lieve-condition-remove, .lieve-responsive-remove):where(:not(:disabled, [aria-disabled="true"])):is(:hover, :focus-visible) {
+	--lieve-admin-hover-progress: 1;
+	border-color: var(--lieve-admin-action-border, var(--lieve-accent-border)) !important;
+	background: var(--lieve-admin-action-bg, var(--lieve-admin-hover-gradient)) !important;
+	color: var(--lieve-admin-action-text, var(--lv-ui-hover-text)) !important;
+}
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin)
+	:is(.lieve-admin-button-primary, .lieve-overview-resume, .lieve-conditions-save, .inline-edit-save .button-primary) {
+	--lieve-admin-action-bg: var(--lv-ui-save);
+	--lieve-admin-action-border: transparent;
+	--lieve-admin-action-text: var(--lv-surface);
+}
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin)
+	:is(.lieve-admin-button-primary, .lieve-overview-resume, .lieve-conditions-save, .inline-edit-save .button-primary):where(:not(:disabled, [aria-disabled="true"])):is(:hover, :focus-visible) {
+	opacity: .85;
+}
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin, .lieve-condition-picker-menu)
+	:is(.lieve-admin-button, .lieve-conditions-cancel, .lieve-conditions-save, .lieve-ds-quiet, .lieve-condition-add, .lieve-condition-more, .lieve-ds-icon, .lieve-conditions-close, .lieve-condition-remove, .lieve-responsive-remove)::before {
+	content: none !important;
+}
+.lieve-admin-chrome :is(.lieve-admin-page, .lieve-modal-skin)
+	:is(.lieve-ds-icon.is-danger, .lieve-condition-remove, .lieve-responsive-remove):where(:not(:disabled, [aria-disabled="true"])):is(:hover, :focus-visible) {
+	--lieve-admin-hover-gradient: none;
+	--lieve-admin-action-text: var(--lieve-admin-danger);
+	background-color: color-mix(in srgb, var(--lieve-admin-danger) 9%, transparent) !important;
+}
+.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin)
+	:is(a.lieve-admin-button, button, .button, summary):focus-visible {
+	outline: 2px solid var(--lieve-violet);
+	outline-offset: 2px;
+}
+
+/* Text actions use the same accent with a short underline fade. */
+.lieve-admin-chrome :is(
+	.lieve-admin-page a[href]:not(.lieve-admin-button, .lieve-conditions-cancel, .lieve-conditions-save, .lieve-overview-document, .lieve-overview-library, [role="tab"]),
+	#posts-filter .row-actions :is(a, button),
+	#posts-filter :is(.row-title, .lieve-display-peers a)
+) {
+	--lieve-admin-link-hover: var(--lv-ui-hover-text);
+	text-decoration: underline transparent !important;
+	text-underline-offset: .2em;
+	transition: color var(--lv-ui-feedback), text-decoration-color var(--lv-ui-feedback) !important;
+}
+.lieve-admin-chrome :is(
+	.lieve-admin-page a[href]:not(.lieve-admin-button, .lieve-conditions-cancel, .lieve-conditions-save, .lieve-overview-document, .lieve-overview-library, [role="tab"]),
+	#posts-filter .row-actions :is(a, button),
+	#posts-filter :is(.row-title, .lieve-display-peers a)
+):where(:not(:disabled, [aria-disabled="true"])):is(:hover, :focus-visible) {
+	color: var(--lieve-admin-link-hover) !important;
+	text-decoration-color: currentColor !important;
+}
+.lieve-admin-chrome #posts-filter .row-actions :is(.trash, .delete) a { --lieve-admin-link-hover: var(--lieve-admin-danger); }
+
+.lieve-admin-chrome .lieve-admin-page :is(.lieve-ds-sidebar nav button:not(.is-active, [aria-pressed="true"]), .lieve-font-family:not(.is-active, [aria-pressed="true"]), .lieve-query-item:not(.is-active), .lieve-static-setup > summary, .lieve-query-record > summary) {
+	transition: background-color var(--lv-ui-feedback), color var(--lv-ui-feedback) !important;
+}
+.lieve-admin-chrome .lieve-admin-page :is(.lieve-ds-sidebar nav button:not(.is-active, [aria-pressed="true"]), .lieve-font-family:not(.is-active, [aria-pressed="true"]), .lieve-query-item:not(.is-active), .lieve-static-setup > summary, .lieve-query-record > summary):not(:disabled):is(:hover, :focus-visible) {
+	background-color: var(--lv-surface-3);
+	color: var(--lv-text);
+}
+
+/* The selected edge carries the same accent as the editor's tabs. */
+.lieve-admin-chrome :is(.lieve-ds-mode button[aria-pressed="true"], .lieve-ds-select-menu button.is-chosen, .lieve-ds-select-menu button[aria-selected="true"], .lieve-font-select [role="option"][aria-selected="true"]) {
+	background: var(--lv-ui-selected) !important;
+	color: var(--lv-text) !important;
+	box-shadow: none !important;
+}
+.lieve-admin-chrome .lieve-ds-select-menu .lieve-ds-select-option::before { content: none; }
+.lieve-admin-chrome .lieve-ds-select-menu .lieve-ds-select-option:focus-visible { box-shadow: inset 0 0 0 2px var(--lieve-violet) !important; }
+.lieve-admin-chrome .lieve-condition-picker-menu { border-color: var(--lv-border); background: var(--lv-surface); color: var(--lv-text); }
+.lieve-admin-chrome .lieve-condition-picker-option:hover { background: var(--lv-surface-3); }
+.lieve-admin-chrome .lieve-condition-picker-option:has(input:checked) { background: var(--lv-ui-selected); }
+.lieve-admin-chrome :is(.lieve-condition-picker-placeholder, .lieve-condition-scope, .lieve-condition-picker-count, .lieve-condition-picker-footer small) { color: var(--lv-muted); }
+.lieve-admin-chrome .lieve-condition-picker-tag { color: var(--lieve-admin-accent-text); }
+.lieve-admin-chrome .lieve-ds-select-menu { color: var(--lv-text); background: var(--lv-surface); }
+.lieve-admin-chrome .lieve-ds-select-menu button:not(.is-chosen, [aria-selected="true"]):is(:hover, .is-over) { background: var(--lv-surface-3) !important; color: var(--lv-text) !important; }
+.lieve-admin-chrome :is(.lieve-ds-search, .lieve-ds-toolbar, .lieve-ds-footer) { border-color: var(--lv-border-soft); }
+/* Shared horizontal rhythm for list tools, form panels and save controls. */
+.lieve-admin-chrome :is(.lieve-ds-toolbar, .lieve-ds-footer, .lieve-overview-section-head, .lieve-responsive-form, .lieve-template-create-page .lieve-form-card, .lieve-static-settings) {
+	padding-inline: var(--lieve-admin-panel-inset);
+}
+.lieve-admin-chrome .lieve-ds-toolbar { min-height: 0; padding-block: 14px; }
+.lieve-admin-chrome .lieve-ds-footer { padding-block: 12px; background: var(--lv-surface-2); }
+.lieve-admin-chrome .lieve-ds-sidebar nav button.is-active {
+	background: var(--lv-ui-selected);
+	color: var(--lv-text);
+}
+.lieve-admin-chrome .lieve-template-state { background: var(--lv-surface-3); color: var(--lv-text-2); font-family: var(--lieve-ui-font); }
+.lieve-admin-chrome .lieve-template-state[data-template-state="active"] { background: color-mix(in srgb,var(--lieve-admin-success) 12%,var(--lv-surface)); color: var(--lieve-admin-success); }
+.lieve-admin-chrome .lieve-template-state[data-template-state="manual"] { background: var(--lieve-gradient-soft), var(--lv-surface-2); }
+
+/* Keep the native table, its bulk actions and the Screen Options drawer. */
+.lieve-admin-chrome.edit-php #posts-filter :is(.tablenav .actions, .search-box) .button:focus-visible {
+	outline: 2px solid var(--lieve-violet) !important;
+	outline-offset: 2px;
+}
+.lieve-admin-chrome.lieve-admin-dark.edit-php #posts-filter select:not([multiple]) {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23acb4a7' stroke-width='1.5'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+.lieve-admin-chrome.edit-php #wpbody-content > .wrap.lieve-template-library-heading { padding-top: 12px; }
+.lieve-admin-chrome.edit-php #wpbody-content > .wrap:not(.lieve-template-library-heading) { border-radius: var(--lieve-admin-radius); }
+.lieve-admin-chrome.edit-php .subsubsub a {
+	padding-inline: 14px !important;
+	border: 1px solid var(--lieve-admin-action-border, var(--lv-border)) !important;
+	border-radius: var(--lieve-radius-sm);
+}
+.lieve-admin-chrome.edit-php .subsubsub a.current,
+.lieve-admin-chrome.edit-php .subsubsub a.current:hover {
+	border-color: transparent !important;
+	background: var(--lv-ui-selected) !important;
+	color: var(--lv-text) !important;
+	background-origin: border-box !important;
+	opacity: 1;
+}
+.lieve-admin-chrome.edit-php #posts-filter :is(.wp-list-table, .inline-edit-row) { background: var(--lv-surface); }
+.lieve-admin-chrome.edit-php #posts-filter .wp-list-table :is(th, td, .row-title, .inline-edit-row label span) { color: var(--lv-text-2); }
+.lieve-admin-chrome.edit-php #posts-filter .wp-list-table :is(thead, tfoot) { background: var(--lv-surface-2); }
+.lieve-admin-chrome.edit-php #posts-filter .wp-list-table tr:not(.no-items):hover { background-color: var(--lv-surface-2); }
+.lieve-admin-chrome.edit-php #posts-filter .row-actions :is(.trash, .delete) a { color: var(--lieve-admin-danger); }
+
+.lieve-admin-chrome .lieve-template-display :is(.lieve-display-caption, .lieve-display-overview > svg) { color: var(--lv-muted); }
+.lieve-admin-chrome .lieve-template-display :is(.lieve-display-overlap-hint, .lieve-template-competition > summary) { color: var(--lieve-admin-warning); }
+.lieve-admin-chrome .lieve-template-display .lieve-display-action { color: var(--lieve-admin-success); }
+.lieve-admin-chrome .lieve-template-display .lieve-display-action[data-rule-action="exclude"] { color: var(--lieve-admin-danger); }
+.lieve-admin-chrome .lieve-responsive-manager { --lr-accent: var(--lieve-admin-accent-text); }
+.lieve-admin-chrome .lieve-responsive-footer > [role="status"] { color: var(--lv-muted); }
+.lieve-admin-chrome :is(.lieve-responsive-footer > .is-error[role="status"], .lieve-conditions-status.is-error, .lieve-ds-footer > span.is-error, .lieve-ds-action-body [role="alert"]) { color: var(--lieve-admin-danger); }
+.lieve-admin-chrome :is(.lieve-ds-field, .lieve-settings-value) input[aria-invalid="true"] { --lieve-field-border: var(--lieve-admin-danger); }
+
+@media (min-width: 681px) and (max-width: 960px) {
+	.lieve-admin-chrome .lieve-admin-header { align-items: center; flex-wrap: nowrap; }
+	.lieve-admin-chrome .lieve-admin-header > .lieve-admin-actions { width: auto; margin: 0 0 0 16px; }
+}
+@media (max-width: 680px) {
+	.lieve-admin-chrome { --lieve-admin-inset: 14px; --lieve-admin-panel-inset: 16px; }
+	.lieve-admin-chrome .lieve-admin-page { margin-top: 12px; }
+	.lieve-admin-chrome .lieve-admin-header > .lieve-admin-actions { margin: 8px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.lieve-admin-chrome,
+	.lieve-admin-chrome .lieve-settings-page { --lv-ui-feedback: 0s; }
+	.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin, .lieve-condition-picker-menu) :is(a, button, input, select, textarea),
+	.lieve-admin-chrome.edit-php #posts-filter :is(.tablenav .actions, .search-box) .button,
+	.lieve-admin-chrome .lieve-font-upload input::file-selector-button,
+	.lieve-admin-chrome :is(.subsubsub a, .lieve-ds-search, .lieve-overview-document, .lieve-overview-library, .lieve-admin-page summary) { transition: none !important; }
+}
+@media (forced-colors: active) {
+	.lieve-admin-chrome :is(.subsubsub a.current, .lieve-ds-mode button[aria-pressed="true"], .lieve-static-config-tabs button[aria-pressed="true"], .lieve-ds-select-menu [aria-selected="true"]) {
+		outline: 1px solid Highlight !important;
+		outline-offset: -2px;
+	}
+	.lieve-admin-chrome :is(.lieve-admin-page, #posts-filter, .lieve-modal-skin) :is(input, select, textarea, .lieve-ds-select-trigger):focus-visible {
+		outline: 2px solid Highlight !important;
+		outline-offset: -2px;
+	}
+}

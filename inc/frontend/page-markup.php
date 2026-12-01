@@ -55,7 +55,7 @@ function lieve_render_page_id_settings( $target, $settings ) {
 	if ( ! array_key_exists( $target, lieve_page_id_defaults() ) ) { return; }
 	$row = lieve_page_markup_normalize( $settings['output_ids'] ?? array(), true )[$target]; $id = 'lieve-page-id-' . $target; $name = LIEVE_SETTINGS_OPTION . '[output_ids][' . $target . ']';
 	?>
-	<fieldset class="lieve-settings-defaults lieve-settings-page-ids" data-page-id-settings>
+	<fieldset class="lieve-settings-defaults lieve-settings-page-ids" data-page-id-settings data-page-id-default="<?php echo esc_attr( lieve_page_id_defaults()[$target] ); ?>">
 		<legend><?php esc_html_e( 'HTML ID', 'lieve-builder' ); ?></legend>
 		<p><?php esc_html_e( 'One ID per element. Pages inherit this setting and can override it in the builder’s left Markup panel.', 'lieve-builder' ); ?></p>
 		<label class="lieve-settings-class-option"><span class="lieve-settings-class-label"><span><?php esc_html_e( 'Output HTML ID', 'lieve-builder' ); ?></span><small><?php echo esc_html( 'main' === $target ? __( 'Automatic ID: main-content', 'lieve-builder' ) : __( 'Body has no automatic ID. Enter a custom ID below to add one.', 'lieve-builder' ) ); ?></small></span><input type="hidden" name="<?php echo esc_attr( $name ); ?>[enabled]" value="0"><span class="lieve-settings-popup-switch"><input type="checkbox" role="switch" data-setting data-page-id-enabled aria-label="<?php echo esc_attr( ucfirst( $target ) . ': Output HTML ID' ); ?>" name="<?php echo esc_attr( $name ); ?>[enabled]" value="1" <?php checked( $row['enabled'] ); ?>><span class="lieve-template-toggle-track" aria-hidden="true"></span></span></label>
